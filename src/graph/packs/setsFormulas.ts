@@ -19,6 +19,6 @@ export const SETS_PACK_FORMULAS: PackFormula[] = [
   { name: "SETSUBSET", arity: [2, 2], signature: "list1, list2" },
   { name: "SETSUPERSET", arity: [2, 2], signature: "list1, list2" },
   { name: "SETDISJOINT", arity: [2, 2], signature: "list1, list2" },
-  { name: "ISIN", arity: [2, 2], signature: "values, set — always a list, TRUE or FALSE per value; for a single value write COUNTIF(set, value) > 0" },
+  { name: "ISIN", arity: [2, 2], signature: "values, set" },
   { name: "TALLY", arity: [1, 1], signature: "values — counts per distinct value, first seen" },
 ];

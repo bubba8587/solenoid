@@ -23,6 +23,12 @@ describe("IsInNode", () => {
     const err = solError("#DIV/0!", "x");
     expect(run([1, null, err], [1, null, err])).toEqual([true, null, err]);
   });
+
+  it("one value answers one, through the Boolean-or-list socket", () => {
+    const one = (v: unknown) => new IsInNode().data({ a: [v], b: [["x", 2]] }).result;
+    expect([one("x"), one(3), one(null)]).toEqual([true, false, null]);
+    expect((new IsInNode().outputs.result!.socket as SolenoidSocket).dataType).toBe("logicalcombo");
+  });
 });
 
 
@@ -30,6 +36,12 @@ describe("pack formula functions ([[C51]] formulaNaming decision 4)", () => {
   it("ISIN masks membership aligned to the values list", () => {
     expect(evalPackFormula("ISIN(v, s)", { v: [1, 2, 3, 4], s: [2, 4, 9] }))
       .toEqual([false, true, false, true]);
+  });
+  it("ISIN of one value is one answer, in a table's row too; a one-item list stays a list", () => {
+    expect(evalPackFormula("ISIN(v, s)", { v: 2, s: [2, 4] })).toBe(true);
+    expect(evalPackFormula("ISIN(v, s)", { v: 3, s: [2, 4] })).toBe(false);
+    expect(evalPackFormula("ISIN(v, s)", { v: null, s: [2, 4] })).toBe(null);
+    expect(evalPackFormula("ISIN(v, s)", { v: [2], s: [2, 4] })).toEqual([true]);
   });
   it("TALLY returns counts per distinct value, first-seen order", () => {
     expect(evalPackFormula("TALLY(v)", { v: ["b", "a", "b", "c", "a", "b"] })).toEqual([3, 2, 1]);

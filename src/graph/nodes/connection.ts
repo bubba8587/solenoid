@@ -869,7 +869,7 @@ export class RoadRoutesNode extends GraphNode {
     if (blocks.length > MAX_REQUESTS) {
       return settled(solError("#DOMAIN!", `${fp.length} × ${tp.length} routes take ${blocks.length} requests of the free route server, which allows one a second: Road Routes asks it at most ${MAX_REQUESTS}`));
     }
-    this.repeats = [repeatedNames(from, "From"), repeatedNames(to, "To")].filter((r) => r !== null);
+    this.repeats = [...repeatedNames(from, "From"), ...repeatedNames(to, "To")];
     const key = connectionStore.askKey(this.id, this.refreshMinutes, "", JSON.stringify(places));
     // The standing table is of the places it was asked for, not the ones wired in now.
     if (connectionStore.isHeld(this.id)) return { routes: this.cachedResult };

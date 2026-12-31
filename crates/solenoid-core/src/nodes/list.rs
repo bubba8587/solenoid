@@ -1069,19 +1069,19 @@ fn items(v: &V) -> Vec<V> {
 }
 
 fn is_in(c: &mut Call) -> Answer {
-    let (a, b) = (items(&list_in(c, "a")), items(&list_in(c, "b")));
+    let (a, b) = (or(slot(c, "a"), V::Null), items(&list_in(c, "b")));
     let members: std::collections::HashSet<MemberKey> =
         b.iter().filter(|v| !matches!(v, V::Null) && !v.is_sol_error()).map(member_key).collect();
-    let r = list(
-        a.iter()
-            .map(|v| match v {
-                V::Null => V::Null,
-                e if e.is_sol_error() => e.clone(),
-                v => V::Bool(members.contains(&member_key(v))),
-            })
-            .collect(),
-    );
-    shown(c, "cachedList", "result", r)
+    let test = |v: &V| match v {
+        V::Null => V::Null,
+        e if e.is_sol_error() => e.clone(),
+        v => V::Bool(members.contains(&member_key(v))),
+    };
+    let r = match &a {
+        V::List(_) => list(items(&a).iter().map(test).collect()),
+        v => test(v),
+    };
+    shown(c, "cachedResult", "result", r)
 }
 
 /// The dimension an op's answer has over values of `dim`.

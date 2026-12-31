@@ -18,6 +18,7 @@ This section documents per-function behavior not already determined by argument 
 - **NAND, NOR, and XNOR** are variadic three-valued functions matching the Boolean Op node: each operand converts to a logical (nonzero numbers are true; text returns `#TYPE!`), unknowns (null) propagate via Kleene logic, and results are logicals. XNOR is true when an even number of inputs are true, and any unknown produces unknown.
 - **ISCLOSE(a, b, [tolerance])** tests `|a − b| ≤ tolerance` (default 10⁻⁹) and returns blank if an operand is blank. **ISBOOLEAN** returns true only for a logical value.
 - **CLAMP(x, lo, hi)** returns `#VALUE!` for non-numeric inputs. **BETWEEN(values, low, high)** (inclusive) and **IS, ISNOT, ABOVE, BELOW, ATLEAST, ATMOST(values, x)** are the Sets pack's comparison functions sharing the operator kernel (see [[formula-language#Scalar operators]]).
+- **ISIN(values, set)** answers one TRUE or FALSE for a single value and a list for a list, a one-item list included (author 2026-12-31), so `ISIN(@Site, sites)` tests a row. The Is In card does the same through the Boolean-or-list output Between has. A blank value is blank, an error passes on, and blanks and errors in the set are never members.
 
 Tests:
 

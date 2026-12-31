@@ -406,16 +406,16 @@ pub fn call(name: &str, a: &[V]) -> V {
             use crate::fns_matrix::set_key;
             let members: std::collections::HashSet<_> =
                 as_list(arg(a, 1)).iter().filter(|v| !matches!(v, V::Null) && !v.is_sol_error()).map(set_key).collect();
-            V::List(Rc::new(
-                as_list(arg(a, 0))
-                    .iter()
-                    .map(|v| match v {
-                        V::Null => V::Null,
-                        e if e.is_sol_error() => e.clone(),
-                        v => V::Bool(members.contains(&set_key(v))),
-                    })
-                    .collect(),
-            ))
+            let test = |v: &V| match v {
+                V::Null | V::Undef => V::Null,
+                e if e.is_sol_error() => e.clone(),
+                v => V::Bool(members.contains(&set_key(v))),
+            };
+            // One value in, one answer out; a list, one of a single item included, answers a list.
+            match arg(a, 0) {
+                V::List(_) => V::List(Rc::new(as_list(arg(a, 0)).iter().map(test).collect())),
+                v => test(v),
+            }
         }
         "TALLY" => {
             use crate::fns_matrix::set_key;

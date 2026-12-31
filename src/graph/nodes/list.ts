@@ -10,7 +10,7 @@ import { dropInputCables } from "../components/cablePrune";
 import { retypeOutputCables } from "../fcReconcile";
 import { cardShapeOnCore, type Shape } from "../frameShape";
 import type { Cell as AnyCell } from "./coerce";
-import { listIn, listOut, numIn, numOut, numListIn, numListOut, logicalListIn, anyIn, anyComboIn, trueAnyIn, trueAnyOut, strIn, logicalOut, logicalListOut, frameOut, anyListIn, adoptiveListIn, adoptiveListOut, tableIn, tableOut, adoptiveTableIn, adoptiveTableOut, cubeAdoptIn, anyDataIn, adoptiveDataOut, type ShapeMode } from "./shared";
+import { listIn, listOut, numIn, numOut, numListIn, numListOut, logicalListIn, anyIn, anyComboIn, trueAnyIn, trueAnyOut, strIn, logicalOut, logicalComboOut, frameOut, anyListIn, adoptiveListIn, adoptiveListOut, tableIn, tableOut, adoptiveTableIn, adoptiveTableOut, cubeAdoptIn, anyDataIn, adoptiveDataOut, type ShapeMode } from "./shared";
 import { rolesFrom, setting, LEFT_OUT, type InputRole } from "../inputRoles";
 import type { PassthroughSpec, ProjectContext } from "./passthrough";
 import type { FormatCarrySpec } from "./formatCarry";
@@ -1061,26 +1061,27 @@ export const SET_OP_META: Record<SetOp, { label: string; description: string; fx
 };
 
 // ─── Is In ────────────────────────────────────────────────────────────────────
+type LogicalAnswer = boolean | SolError | null;
 export class IsInNode extends GraphNode {
   static socketDocs: Record<string, string> = {
-    result: "A blank cell in Values yields a blank entry rather than FALSE. Blank cells in Set are never members.",
+    result: "One answer for a single value, a list of them for a list. A blank cell in Values yields a blank entry rather than FALSE. Blank cells in Set are never members.",
   };
 
   label: string;
-  cachedList: unknown[] = [];
+  cachedResult: LogicalAnswer | LogicalAnswer[] = null;
   width = 180;
   height = 170;
 
   constructor(init?: { label?: string }) {
     super("IsIn");
     this.label = init?.label ?? "Is In";
-    this.addInput("a", anyListIn("Values"));
+    this.addInput("a", anyComboIn("Values"));
     this.addInput("b", anyListIn("Set"));
-    this.addOutput("result", logicalListOut("Mask"));
+    this.addOutput("result", logicalComboOut("Result"));
   }
 
   data(inputs: Record<string, unknown[] | undefined>) {
-    return nodeOnCore(this, inputs) as { result: (boolean | null | SolError)[] };
+    return nodeOnCore(this, inputs) as { result: LogicalAnswer | LogicalAnswer[] };
   }
 }
 

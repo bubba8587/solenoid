@@ -92,7 +92,7 @@ describe("the formula functions", () => {
   });
 
   it("a pack's functions and cards are found with the rest", () => {
-    expect(readCards(["ISIN"]).text).toMatch(/In a formula:\nISIN\(values, set\): For each item.*COUNTIF\(set, value\) > 0/);
+    expect(readCards(["ISIN"]).text).toMatch(/In a formula:\nISIN\(values, set\): TRUE if a value appears in Set/);
     expect(findCards("membership")).toContain("IsInNode");
   });
 });

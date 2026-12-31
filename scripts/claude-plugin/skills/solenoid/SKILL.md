@@ -54,7 +54,7 @@ Never find a row, count, total or do arithmetic by reading values yourself. Sole
 ## What trips people up
 
 - **A blank is a missing value,** not 0 and not `""`. Row by row it carries through, so a formula or an IF test on a blank is blank: handle it first, `IF(ISBLANK(@Paid), 0, @Paid)`. Totals over a column skip it. `read_guide` has a section on it.
-- **A whole table never enters a formula or a value input.** Pull a column out (`GetColumnNode`) or aggregate first. For a calculation per row use `ComputedColumnNode` with `expr="@Qty * @Price"`; a cabled value in its formula is named in `sideVars=["rate"]` and cabled as `rate<-`. A cabled list is read whole: `COUNTIF(sites, @Site) > 0` tests this row against it. `ISIN` always answers a list, so on one row it is `#SHAPE!`.
+- **A whole table never enters a formula or a value input.** Pull a column out (`GetColumnNode`) or aggregate first. For a calculation per row use `ComputedColumnNode` with `expr="@Qty * @Price"`; a cabled value in its formula is named in `sideVars=["rate"]` and cabled as `rate<-`. A cabled list is read whole: `ISIN(@Site, sites)` tests this row against it.
 - **A table** is a `FrameInputNode` whose `frameText` is a JSON string of columns, `[{"name","type","values":[…]}]`, dates as `"YYYY-MM-DD"`.
 - **A List Input's items** are one text with commas, `valueKeys=["v0"] str:v0="A, B, C"`. Quotes inside it keep a comma in one item, so quoting the whole text makes a list of one.
 - **A function input in a table's formula is called,** `λ1()`, even with no arguments.

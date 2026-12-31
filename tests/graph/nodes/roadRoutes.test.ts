@@ -110,20 +110,29 @@ describe("Road Routes", () => {
     expect(urls).toHaveLength(0);
   });
 
-  it("routes a name's every copy, and says which names repeat and how to keep one of each", async () => {
+  it("routes a name's every copy, and says which names are copies and which are different places", async () => {
     routeServer();
     const n = make();
     const twice = frame([
       { name: "Home Base", type: "string", values: ["Mobile, AL", "Austin", "Mobile, AL"] },
-      { name: "Lat", type: "number", values: [30.69, 30.27, 30.7] },
-      { name: "Lon", type: "number", values: [-88.04, -97.74, -88.05] },
+      { name: "Lat", type: "number", values: [30.69, 30.27, 30.69] },
+      { name: "Lon", type: "number", values: [-88.04, -97.74, -88.04] },
     ]);
     await n.data({ from: [twice], to: [stops] });
     await whenConnectionsSettled([n.id]);
     expect(col((await n.data({ from: [twice], to: [stops] })).routes, "Stop").values).toHaveLength(9);
     expect(n.repeats).toEqual([
-      'Repeated in "From": Mobile, AL. Each copy gets its own routes. To keep one of each, run "From" through "Distinct" first, with "Home Base" as its "Columns".',
+      'Repeated in "From": Mobile, AL. Each copy gets its own routes. To keep one of each, run "From" through "Distinct" first, with "Home Base, Lat, Lon" as its "Columns".',
     ]);
+    // Two real places in one named area: nothing to drop, so Distinct isn't suggested.
+    const areas = (lats: number[]) => frame([
+      { name: "Town", type: "string", values: lats.map(() => "Waco") }, { name: "Lat", type: "number", values: lats }, { name: "Lon", type: "number", values: lats.map(() => -97) },
+    ]);
+    const differ = 'Same name, different locations in "From": Waco. Each gets its own routes. When you join these routes to another table, match on the coordinates too.';
+    await n.data({ from: [areas([31.5, 31.6])], to: [stops] });
+    expect(n.repeats).toEqual([differ]);
+    await n.data({ from: [areas([31.5, 31.6, 31.5])], to: [stops] });
+    expect(n.repeats).toEqual([expect.stringMatching(/^Repeated in "From": Waco\..*Distinct/), differ]);
     await n.data({ from: [depots], to: [stops] });
     expect(n.repeats).toEqual([]);
   });

@@ -24,16 +24,26 @@ export function placesOf(frame: FrameValue, side: string): Place[] | null {
   return Array.from({ length: flat.length / 2 }, (_, i) => [flat[2 * i], flat[2 * i + 1]]);
 }
 
-/** The names a place table holds more than once, said for the card: each copy routes as a place of its own, so what
- *  joins on the name afterwards counts it as often. Null with none. */
-export function repeatedNames(frame: FrameValue, side: string): string | null {
-  const col = frame.columns[0];
-  if (!col) return null;
-  const seen = new Set<unknown>(), again = new Set<unknown>();
-  for (const v of col.values) if (v != null && !isSolError(v)) (seen.has(v) ? again : seen).add(v);
-  if (again.size === 0) return null;
-  const shown = [...again].slice(0, 4).join("; ") + (again.size > 4 ? `; and ${again.size - 4} more` : "");
-  return `Repeated in "${side}": ${shown}. Each copy gets its own routes. To keep one of each, run "${side}" through "Distinct" first, with "${col.name}" as its "Columns".`;
+/** What the card says of the names a place table holds more than once. Copies of one place can go; two places that share
+ *  a name are both real, and what joins on the name alone afterwards mixes them up. */
+export function repeatedNames(frame: FrameValue, side: string): string[] {
+  const [name, lat, lon] = frame.columns;
+  if (!name || !lat || !lon) return [];
+  const spots = new Map<unknown, Map<string, number>>();
+  name.values.forEach((v, i) => {
+    if (v == null || isSolError(v)) return;
+    const at = spots.get(v) ?? new Map<string, number>(), spot = `${String(lat.values[i])},${String(lon.values[i])}`;
+    spots.set(v, at.set(spot, (at.get(spot) ?? 0) + 1));
+  });
+  const having = (test: (at: Map<string, number>) => boolean) => {
+    const names = [...spots].filter(([, at]) => test(at)).map(([v]) => v);
+    return names.length ? names.slice(0, 4).join("; ") + (names.length > 4 ? `; and ${names.length - 4} more` : "") : null;
+  };
+  const copies = having((at) => [...at.values()].some((n) => n > 1)), apart = having((at) => at.size > 1);
+  return [
+    ...(copies ? [`Repeated in "${side}": ${copies}. Each copy gets its own routes. To keep one of each, run "${side}" through "Distinct" first, with "${[name, lat, lon].map((c) => c.name).join(", ")}" as its "Columns".`] : []),
+    ...(apart ? [`Same name, different locations in "${side}": ${apart}. Each gets its own routes. When you join these routes to another table, match on the coordinates too.`] : []),
+  ];
 }
 
 /** The requests a From × To table takes: each a block of From places and a block of To places, 100 places at most. */
