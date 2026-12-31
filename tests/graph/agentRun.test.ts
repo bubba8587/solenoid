@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cardGuide, findCards, readCards } from "../../src/graph/agent/cards";
 import { formulaGraph, plainValue, runGraph, type AppSide } from "../../src/graph/agent/runGraph";
+import { unitNote } from "../../src/graph/agent/runNotes";
 import { docMetaStore } from "../../src/graph/docMetaStore";
 import { formulaFunctionNames } from "../../src/graph/excelFunctions";
 import { hardIssues, validateText } from "../../src/graph/graphValidate";
@@ -89,6 +90,11 @@ describe("the formula functions", () => {
     for (const word of ["ISBLANK", " isblank ", "ISBLANK(x)"]) expect(readCards([word]), word).toEqual({ found: true, text: expect.stringContaining("In a formula:\nISBLANK(value)") });
     expect(readCards(["NOSUCHFN"]).found).toBe(false);
   });
+
+  it("a pack's functions and cards are found with the rest", () => {
+    expect(readCards(["ISIN"]).text).toMatch(/In a formula:\nISIN\(values, set\): For each item.*COUNTIF\(set, value\) > 0/);
+    expect(findCards("membership")).toContain("IsInNode");
+  });
 });
 
 // `buildGroundingSpec` § Blanks: each claim, on a value, a blank and `""` typed. Text is read in the table's own
@@ -144,5 +150,55 @@ describe("what the guide says of blanks", () => {
     expect(await byRow("LEFT(@K,0)")).toEqual(["", "", "", ""]);
     expect(await byRow("ISBLANK(LEFT(@K,0))")).toEqual([false, false, false, false]);
     expect([await formula('LEFT("abc",0)'), await formula('LEN(LEFT("abc",0))'), await formula('ISBLANK(LEFT("abc",0))')]).toEqual(["", 0, false]);
+  });
+});
+
+describe("what a run prints", () => {
+  const TWO = 'T: FrameInputNode frameText="K,N\\na,1\\nb,5"\nF: FilterFrameNode str:column0="N" str:value0="3" condConfig={"0":{"op":"gt"}} frame<-T.frame';
+  it("is one output of a card where that is asked, both where both are", async () => {
+    const run = async (...out: string[]) => plainValue(await runGraph(graph(TWO), { byName: true, out }));
+    expect(await run("F.frame")).toEqual({ F: { frame: [{ K: "b", N: 5 }] } });
+    expect(await run("F.dropped", "f.Frame")).toEqual({ F: { frame: [{ K: "b", N: 5 }], dropped: [{ K: "a", N: 1 }] } });
+    expect(await run("F.frame", "F")).toEqual(await run("F"));
+    await expect(run("F.rows")).rejects.toThrow('F has no output "rows". Its outputs: frame, dropped');
+  });
+
+  const points = async (cards: string, out?: string[]) => { const said: string[] = []; await runGraph(graph(cards), { byName: true, out, points: (l) => { said.push(l); } }); return said; };
+  it("points out rows a filter dropped for holding an error, and only those", async () => {
+    const cards = 'T: FrameInputNode frameText="[{\\"name\\":\\"K\\",\\"type\\":\\"string\\",\\"values\\":[\\"a\\",\\"b\\",\\"c\\"]},{\\"name\\":\\"N\\",\\"type\\":\\"number\\",\\"values\\":[0,1,2]}]"\nC: ComputedColumnNode str:name="Limit" expr="4 / @N" frame<-T.frame\nF: FilterFrameNode str:column0="Limit" str:value0="3" condConfig={"0":{"op":"gt"}} frame<-C.frame';
+    expect(await points(cards)).toEqual([expect.stringMatching(/^F dropped 1 row because Limit is an error there \(#DIV\/0!/)]);
+    expect(await points(cards, ["C"])).toEqual([]);
+    expect(await points(TWO)).toEqual([]);
+  });
+
+  it("points out left rows a Join repeats, by key", async () => {
+    const cards = (right: string) => `L: FrameInputNode frameText="Town,Site\\nWaco,1\\nBryan,2"\nR: FrameInputNode frameText="Town,Base\\n${right}"\nJ: JoinNode str:leftKey="Town" left<-L.frame right<-R.frame`;
+    expect(await points(cards("Waco,x\\nWaco,y\\nBryan,z"))).toEqual([expect.stringMatching(/^J repeats 1 left row: .*Waco matches 2/)]);
+    expect(await points(cards("Waco,x\\nBryan,z"))).toEqual([]);
+  });
+
+  it("points out a list typed as one quoted item", async () => {
+    const list = (text: string) => `S: ListInputNode dataType="string" valueKeys=["v0"] str:v0=${JSON.stringify(text)}`;
+    expect(await points(list('"S0, S3, S6"'))).toEqual([expect.stringContaining("For 3 items, leave the quotes out")]);
+    for (const fine of ["S0, S3, S6", '"Paris, Texas"']) expect(await points(list(fine)), fine).toEqual([]);
+  });
+
+  it("says a card is still updating on the person's screen, not that it can't run", async () => {
+    const said: string[] = [];
+    const g = graph('T: FrameInputNode frameText="Place,Lat,Lon\\nWaco,31.55,-97.15"\nR: RoadRoutesNode from<-T.frame to<-T.frame');
+    await runGraph(g, { untrusted: true, byName: true, note: (l) => said.push(l), app: { held: {}, demo: false, updating: { R: "Routing 3 of 8" } } });
+    expect(said).toEqual([expect.stringMatching(/^Still updating on the person's screen: R \(Routing 3 of 8\)\..*ask again shortly/)]);
+  });
+
+  it("a LAMBDA with no arguments left uncalled is told how to be called", async () => {
+    const T = JSON.stringify(JSON.stringify([{ name: "X", type: "number", values: [1, null] }, { name: "Y", type: "number", expr: "IF(ISBLANK(@X), λ1, @X)" }]));
+    const out = await runGraph(graph(`M: LambdaNode params="" expr="9"\nF: FrameInputNode frameText=${T} lambdaKeys=["fn1"] fn1<-M.result`), { byName: true });
+    expect(((out.F as { frame: { columns: { values: unknown[] }[] } }).frame.columns[1].values)).toEqual([1, expect.objectContaining({ code: "#VALUE!", message: expect.stringContaining("λ1()") })]);
+  });
+
+  it("names the units its table rows leave out", () => {
+    const columns = [{ name: "Leg", type: "string", values: ["a"] }, { name: "Drive", type: "number", values: [3], unit: { dim: { length: 1 }, display: "mi" } }];
+    expect(unitNote({ T: { frame: { __frame: true, columns } }, N: { result: 3 } })).toBe("Units of the columns:\nT.frame: Drive in mi");
+    expect(unitNote({ N: { result: 3 } })).toBe("");
   });
 });

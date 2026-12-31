@@ -18,7 +18,7 @@ import { applyFcUnit } from "../unitBridge";
 import { isUnitCell, magnitudeOf, unitError } from "../unitValue";
 import { dimEqual, isDimensionless } from "../dimension";
 import { shapeOfFrameValue, type Shape } from "../frameShape";
-import { refreshConnection, connectionStore, ownAndWired, requestNetwork, fetchInBackground } from "../connectionStore";
+import { refreshConnection, connectionStore, ownAndWired, requestNetwork, fetchInBackground, type ConnectionState } from "../connectionStore";
 import { isDesktop, hasFs, readFileText, readDataText, readFileBytes, listLocalFilesMatching, joinPath, listVaultMarkdownFiles, pathExists, listMarkdownFiles, readVaultFile, statVaultFile, isInsideVault, dirOfPath, fileNameFromPath } from "../fileBridge";
 import { isFullPath, isPickedFile } from "../pickedFiles";
 import { getVaultRoot, getCsvFolder, isDemoVaultPath } from "../demoVault";
@@ -820,7 +820,8 @@ export class RoadRoutesNode extends GraphNode {
   /** What the card says of names a side holds more than once. */
   repeats: string[] = [];
   private _lastKey: string | undefined;
-  private _matrix: { key: string; m: RouteMatrix } | null = null;
+  /** The routes that landed last, for which places, and what the status row said of them. */
+  private _matrix: { key: string; m: RouteMatrix; state: ConnectionState } | null = null;
   private _failed: { key: string; error: SolError } | null = null;
 
   constructor(init?: { label?: string; refreshMinutes?: number }) {
@@ -872,7 +873,11 @@ export class RoadRoutesNode extends GraphNode {
     const key = connectionStore.askKey(this.id, this.refreshMinutes, "", JSON.stringify(places));
     // The standing table is of the places it was asked for, not the ones wired in now.
     if (connectionStore.isHeld(this.id)) return { routes: this.cachedResult };
-    if (key !== this._lastKey && requestNetwork(this.id)) {
+    if (key !== this._lastKey && this._matrix?.key === key) {
+      // The places are back to the ones whose routes are here, after an error or a blank upstream or a change undone.
+      this._lastKey = key;
+      connectionStore.setState(this.id, this._matrix.state);
+    } else if (key !== this._lastKey && requestNetwork(this.id)) {
       // Commit the key only once the fetch launches, so a gated pass asks again.
       this._lastKey = key;
       fetchInBackground(this.id, this.fetchRoutes(key, fp, tp, blocks, from.columns.length + to.columns.length + 2));
@@ -905,9 +910,9 @@ export class RoadRoutesNode extends GraphNode {
         for (let j = t0; j < t1; j++) m.toSnap[j] = r.toSnap[j - t0] ?? 0;
       }
       if (this._lastKey !== key) return;
-      this._matrix = { key, m };
+      this._matrix = { key, m, state: { status: "ok", rows: from.length * n, cols, fetchedAt: Date.now() } };
       this._failed = null;
-      connectionStore.setState(this.id, { status: "ok", rows: from.length * n, cols, fetchedAt: Date.now() });
+      connectionStore.setState(this.id, this._matrix.state);
     } catch (e) {
       if (this._lastKey !== key) return;
       const message = isSolError(e) ? e.message : e instanceof Error ? e.message : String(e);

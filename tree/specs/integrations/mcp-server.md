@@ -32,7 +32,7 @@ It works nothing out and touches no graph. It lists the tools from `tools.ts` wi
 | `list_graphs` | The graph open, the cards selected, and the documents in the Claude folder |
 | `read_graph`, `edit_graph`, `undo_edits` | One of those documents, the one open when no name is given |
 | `save_graph` | A new document in the Claude folder |
-| `run_graph` | The answers of a graph, given as text or as a document (with `cards` to run along with it and saved nowhere), with `set` typing into input cards and `out` naming the cards to return |
+| `run_graph` | The answers of a graph, given as text or as a document (with `cards` to run along with it and saved nowhere), with `set` typing into input cards and `out` naming the cards, or one output of a card (`Plan.best`), to return |
 | `calculate` | One formula's answer |
 | `check_graph` | The strict validator's issues, with nothing run |
 | `find_cards`, `read_cards`, `read_guide` | Cards by what they do, a card's full entry, and the text form's grammar. An entry gives the shape of each setting a person fills in from a popup (`settingShapes.json`, read off the types by `scripts/setting-choices.mjs`), and one built another way is refused |
@@ -40,10 +40,21 @@ It works nothing out and touches no graph. It lists the tools from `tools.ts` wi
 - **What it can reach:** the document open, wherever it is kept, and those in the file tree's `Claude` folder. No other document is named or read. A file in that folder that no document holds gets its document when a tool first names it.
 - **An answer too long to send says so.** `run_graph` then gives every table as its size and first rows; a cut table never reads as a whole one.
 - **Cards with no answer are named.** A held card, or one whose data didn't load, prints `null`, which reads as an empty value, so a note ahead of the answers names those cards and why. A card the run wasn't allowed to read for is told apart from one that failed, and the note says which of them have their data on the person's screen (`missingAnswers`, `runGraph.ts`).
+- **A card still loading on the person's screen is said to be updating,** with what its status row says, never to be one that can't run (`updating`, `runGraph.ts`).
+- **Every answer is keyed by the card's name,** since titles can repeat.
 - **Solenoid's functions are the model's own tools.** The instructions and the plugin's skill tell the model to look up, count, total and calculate by running cards, never by reading values.
 - **A graph is named as a person says it,** with or without its folder and `.json`, whatever the case. A name that fits none, or several, is answered with the list.
 - **Refusing is for harm only.** A tool refuses when going on would lose the person's work, answer a wrong number without a word, or leave what it is allowed. Anything else it does in the way that was plainly meant, and says what it did. A refusal goes to the model, never to the person, and says what would work.
 - **`save_graph` never replaces a document.** A taken name gets a number. The new graph takes the screen only from an example nobody has touched; otherwise a notice offers to open it.
+
+## What a run points out
+
+`runNotes` (`runNotes.ts`) puts a line ahead of the answers for each thing in the cards they come from that is wrong and looks right. After an edit, only what the edit brought is said.
+
+- **A Join that repeats left rows,** with the keys that match more than one right row, since every total after it counts them again.
+- **A filter that dropped rows for an error in the column it tests,** with the error, since the first sign can otherwise be a Solver with no plan many cards on.
+- **A List Input holding one item with two or more commas,** its quotes having kept them.
+- **The units of table columns** (`unitNote`), which rows keyed by column name leave out.
 
 ## What the model is told, and when
 
@@ -64,15 +75,16 @@ A client cuts long instructions and tool descriptions short: Claude Code at 4,09
 
 ## Editing a graph
 
-`edit_graph` takes settings to change on cards already there (`change`, in the text form's own spelling, a cable as `"a<-"`), whole card lines to add or replace (`cards`), rows to add, set or take out of a Frame Input's own table (`rows`, a row named by what its cells hold or by its number, checked against the columns and their types), and names of cards to take out (`remove`). Every other card, the layout and the side tables stay as they are.
+`edit_graph` takes settings to change on cards already there (`change`, in the text form's own spelling, a cable as `"a<-"`), whole card lines to add or replace (`cards`), rows to add, set or take out of a Frame Input's own table (`rows`, a row named by what its cells hold or by its number, checked against the columns and their types), names of cards to take out (`remove`), and columns of such a table to add, set, rename or take out (`columns`, `editColumns.ts`), which names the cards that still say a name that went. Every other card, the layout and the side tables stay as they are.
 
 - **One call can edit and ask.** `ask` takes card lines to run on the graph as edited, answered and saved nowhere. Of a chain of cards the last answers.
-- **It answers with what moved.** The graph is run before and after, and every answer that differs is told, new errors first, long tables by their size and first rows.
+- **It answers with what moved.** The graph is run before and after, and every answer that differs is told, new errors first. A table or list past a card's preview is told as how many rows it has, how many changed and any new error cells; `detail` gives its first rows before and after.
+- **`dry_run`** answers the same and changes nothing.
 - **The person's changes win.** The app keeps each graph as the model last read it; one it never read is edited as it stands. What the person changed since is merged with the edit ([[workspace-tree#Changes on both sides]]) and told. Where both set one thing the person's stands, the rest goes in, and the answer says what was left out. When the person removed a card the edit changes or builds on, nothing changes: an edit wired to a card that is gone would answer from an empty input.
 - **No lock.** The edit is worked out on a copy in the worker, and the graph on screen is compared with that copy just before the edit goes in. If the person changed it meanwhile the edit starts over, three times at most. What they do while the edit's own pass waits on a file stays, as an undo step of its own (`applyGraphDelta`). An edit whose document has left the app's reach by then, or that Claude was turned off under, doesn't land.
 - **One undo step** on the canvas ([[canvas-interactions#Undo history]]), the changed cards lit and named in a notice. A document that isn't open changes in the library. Either way its file is written as after the person's own edit.
 - **`undo_edits`** takes the model's latest run of edits back out by merging the graph from before them, the graph as the last one left it, and the graph as it is, so what the person changed since stays; called again it brings the edits back. The copies are kept in memory until the app closes.
-- **Added cards land as a block.** Those cabled to each other are laid out in columns along their cables, and the block goes to the first free place right of the card that feeds it most, past that card's group (`freeSpotRightOf`, as Record Cards uses); else left of what it feeds; else under everything (`placeAdded`).
+- **Added cards land as a block.** Those cabled to each other are laid out in columns along their cables, and the block goes to the first free place right of the card that feeds it most, past that card's group (`freeSpotRightOf`, as Record Cards uses); else left of what it feeds; else under everything (`placeAdded`). With `group` they join that group instead: under its cards, or beside them where only that keeps the grown box clear, and cards the box would cover move down (`placeInGroup`).
 
 ## What a run can reach
 

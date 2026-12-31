@@ -9,6 +9,9 @@ it if the answer is no. Decisions about the tree itself wait in `tree/decisions/
 
 ### Formulas and functions
 
+**Should `ISIN(value, set)` answer TRUE or FALSE when it is given one value, instead of a list holding one?**
+- [ ] **`ISIN` of a single value is a one-item list** (`"ISIN"`, `fns_packs.rs`; found 2026-12-31 from a Claude session's report). `ISIN(2, v)` answers `[TRUE]`, so `ISIN(@Site, sites)` in a Computed Column is `#SHAPE!` in every row, though `OR(ISIN(@Site, sites))` and `IF(ISIN(@Site, sites), …)` work. Lean: one value in, one answer out, as `XMATCH` and `COUNTIF` do; a list in still answers a list, a one-item one included. Until then the function's description says it is always a list and gives `COUNTIF(set, value) > 0`.
+
 **The walk over the kinds of "nothing" is where this list starts: the CSV pass and the card-to-formula differences below wait for it. Your lean, for the walk:**
 - [ ] **The author's lean for the walk below (2026-11-04):** the formula surface reads a blank one way, functions and operators alike (today a blank answers blank, [[C24]] arraySemantics; Excel's 0 or "" is the inbox item operators-read-blank-as-zero); a card differs only in its defaults and placeholders ([[formula-language#Scalar operators]]).
 

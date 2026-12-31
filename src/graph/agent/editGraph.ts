@@ -9,10 +9,12 @@ import { buildCard, fullCard, shortCard } from "../graphDefaults";
 import { freeSpotRightOf, NEW_H, NEW_W, type Box } from "../freeSpot";
 import { changedCards, mergeGraphs } from "../graphMerge";
 import { CARD_PREVIEW_ROWS } from "../frameBackend";
-import { isSolError } from "../errorValue";
-import { coerceFrameCell, frameFromInputText, frameSourceToText, parseFrameSource, type FrameColType, type FrameSourceColumn } from "../frame";
+import { coerceFrameCell, frameFromInputText, frameSourceToText, parseFrameSource, type FrameSourceColumn } from "../frame";
+import { GROUP_HEADER, GROUP_PAD } from "../groupBox";
 import { CUT } from "./cut";
 import { plainValue, runGraph, type RunOptions } from "./runGraph";
+import { unitNote } from "./runNotes";
+import { cellText, editColumns, typedCell, type ColumnEdit } from "./editColumns";
 // @ts-expect-error a plain .mjs file, untyped
 import { expand } from "./expand.mjs";
 
@@ -24,6 +26,11 @@ export interface EditRequest {
   change?: Record<string, Record<string, unknown>>;
   remove?: string[];
   rows?: Record<string, RowEdit>;
+  columns?: Record<string, ColumnEdit>;
+  /** The group the added cards go in, by its name or its title. */
+  group?: string;
+  /** Tell tables with their first rows, not only their size. */
+  detail?: boolean;
   /** In place of an edit: the save to go back to, `base` being what the edits being undone left. */
   back?: string;
   /** Run it with the edit and answer `cards` alone: a question put to the graph, nothing to save. */
@@ -42,6 +49,8 @@ export interface EditResult { graph?: SavedGraph; refused?: string; told: string
 const MAX_TOLD = 6000;
 const MAX_VALUE = 400;
 const MAX_ANSWERS = 40;
+/** Between a group's cards and those added to it. */
+const IN_GROUP_GAP = 40;
 
 /** The save as the text form spells it, so its cards' ids are their names, with every default filled in: the app
  *  writes them all, so a card saved without them would read as one the person changed. */
@@ -151,8 +160,6 @@ function patchCard(g: SavedGraph, name: string, fields: Record<string, unknown>)
   g.nodes[i] = node;
 }
 
-const KIND: Record<FrameColType, string> = { number: "numbers", date: "dates", logical: "TRUE or FALSE", string: "text" };
-
 /** Makes the change and says which rows it touched, as they read now. */
 function editRows(g: SavedGraph, name: string, edit: RowEdit): string {
   const i = g.nodes.findIndex((n) => n.id === name);
@@ -168,10 +175,7 @@ function editRows(g: SavedGraph, name: string, edit: RowEdit): string {
       const col = cols.find((c) => c.name === key);
       if (!col) throw new Error(`${name} has no column "${key}". Its columns: ${own.map((c) => c.name).join(", ")}.`);
       if (col.expr) throw new Error(`${name}'s "${key}" is computed by its own formula, so its cells can't be typed.`);
-      const text = value === null ? "" : typeof value === "boolean" ? String(value).toUpperCase() : String(value);
-      const read = coerceFrameCell(col.type, text);
-      if (isSolError(read) || Number.isNaN(read)) throw new Error(`${name}'s "${key}" holds ${KIND[col.type]}, and "${text}" isn't one.`);
-      col.cells[at] = text;
+      col.cells[at] = typedCell(name, key, col.type, value);
     }
   };
   const at = (row: unknown) => {
@@ -185,8 +189,7 @@ function editRows(g: SavedGraph, name: string, edit: RowEdit): string {
   };
   // Read as the column reads its cells, so a date matches however it is written.
   const holds = (col: FrameSourceColumn, cell: string, want: unknown) => {
-    const text = want === null ? "" : typeof want === "boolean" ? String(want).toUpperCase() : String(want);
-    const a = coerceFrameCell(col.type, cell), b = coerceFrameCell(col.type, text);
+    const a = coerceFrameCell(col.type, cell), b = coerceFrameCell(col.type, cellText(want));
     return typeof a === "string" && typeof b === "string" ? a.trim().toLowerCase() === b.trim().toLowerCase() : a === b;
   };
   const rowsOf = (which: unknown, row?: number): number[] => {
@@ -222,6 +225,16 @@ function editRows(g: SavedGraph, name: string, edit: RowEdit): string {
   return told.join("\n");
 }
 
+/** The group a name or a title means. */
+function groupNamed(g: SavedGraph, said: string): SavedNode {
+  const groups = g.nodes.filter((n) => n.type === "GroupNode"), want = said.trim().toLowerCase();
+  const title = (n: SavedNode) => String(n.init?.label ?? "");
+  const own = groups.filter((n) => n.id.toLowerCase() === want), hits = own.length ? own : groups.filter((n) => title(n).trim().toLowerCase() === want);
+  if (hits.length === 1) return hits[0];
+  const all = groups.map((n) => (title(n) ? `${n.id} (${title(n)})` : n.id)).join(", ");
+  throw new Error(hits.length ? `${hits.length} groups are titled "${said}". Use the name: ${hits.map((n) => n.id).join(", ")}.` : `No group is called "${said}". ${all ? `The groups: ${all}.` : "This graph has none."}`);
+}
+
 function apply(base: SavedGraph, req: EditRequest): { graph: SavedGraph; added: string[]; touched: Set<string>; rows: Map<string, string> } {
   const g: SavedGraph = { ...base, nodes: [...base.nodes], connections: [...base.connections] };
   const put = parseCards(req.cards ?? []);
@@ -237,6 +250,9 @@ function apply(base: SavedGraph, req: EditRequest): { graph: SavedGraph; added: 
   g.connections = [...g.connections.filter((c) => !names.has(c.target)), ...put.connections];
   for (const [name, fields] of Object.entries(req.change ?? {})) patchCard(g, name, fields);
   const rowsTold = new Map(Object.entries(req.rows ?? {}).map(([name, edit]) => [name, editRows(g, name, edit)]));
+  for (const [name, edit] of Object.entries(req.columns ?? {})) rowsTold.set(name, [rowsTold.get(name), editColumns(g, name, edit)].filter(Boolean).join("\n"));
+  const group = req.group === undefined ? null : groupNamed(g, req.group);
+  if (group && !added.length) throw new Error(`group says where added cards go, and this edit adds none.`);
   const gone = new Set(req.remove ?? []);
   for (const name of gone) if (!g.nodes.some((n) => n.id === name)) throw new Error(`No card is named "${name}".`);
   const inDoubt = g.connections.find((c) => gone.has(c.source) && !gone.has(c.target) && !names.has(c.target) && !(`${c.targetInput}<-` in (req.change?.[c.target] ?? {})));
@@ -246,7 +262,7 @@ function apply(base: SavedGraph, req: EditRequest): { graph: SavedGraph; added: 
     return gone.size && Array.isArray(members) && members.some((m) => gone.has(m as string)) ? { ...n, init: { ...n.init, members: members.filter((m) => !gone.has(m as string)) } } : n;
   });
   g.connections = g.connections.filter((c) => !gone.has(c.source) && !gone.has(c.target));
-  const touched = new Set([...names, ...Object.keys(req.change ?? {}), ...Object.keys(req.rows ?? {})]);
+  const touched = new Set([...names, ...Object.keys(req.change ?? {}), ...Object.keys(req.rows ?? {}), ...Object.keys(req.columns ?? {})]);
   return { graph: withImpliedRows(g), added, touched, rows: rowsTold };
 }
 
@@ -293,6 +309,28 @@ export function placeAdded(g: SavedGraph, added: string[]): void {
   }
 }
 
+/** Puts added cards in a group as one block under its cards, or right of them where that stays clear, the box grown to
+ *  hold them. Cards the box would cover move down by what it grew. */
+export function placeInGroup(g: SavedGraph, added: string[], groupId: string): void {
+  const group = g.nodes.find((n) => n.id === groupId)!, isNew = new Set(added);
+  const block = g.nodes.filter((n) => isNew.has(n.id));
+  const members = new Set((group.init?.members as string[] | undefined) ?? []);
+  const inside = g.nodes.filter((n) => members.has(n.id)), was = box(group);
+  const laid = (expand({ v: g.v, nodes: block.map((n) => ({ id: n.id, type: n.type })), connections: g.connections.filter((c) => isNew.has(c.source) && isNew.has(c.target)) }) as { nodes: { x: number; y: number }[] }).nodes;
+  block.forEach((n, i) => { n.x = laid[i].x; n.y = laid[i].y; });
+  const size = around(block), held = inside.length ? around(inside) : { x: was.x + GROUP_PAD, y: was.y + GROUP_HEADER + GROUP_PAD, w: 0, h: -IN_GROUP_GAP };
+  const grown = (at: { x: number; y: number }): Box => ({ ...was, w: Math.max(was.w, at.x + size.w + GROUP_PAD - was.x), h: Math.max(was.h, at.y + size.h + GROUP_PAD - was.y) });
+  const outside = g.nodes.filter((n) => n !== group && !members.has(n.id) && !isNew.has(n.id));
+  const covers = (b: Box) => outside.some((n) => { const o = box(n); return o.x < b.x + b.w && b.x < o.x + o.w && o.y < b.y + b.h && b.y < o.y + o.h; });
+  const covered = covers(was);
+  const under = { x: held.x, y: held.y + held.h + IN_GROUP_GAP }, beside = { x: held.x + held.w + IN_GROUP_GAP, y: held.y };
+  const spot = !covers(grown(under)) || covered || covers(grown(beside)) ? under : beside, now = grown(spot);
+  if (spot === under && !covered && covers(now)) for (const n of outside) if (n.y >= was.y + was.h) n.y += now.h - was.h;
+  for (const n of block) { n.x = Math.round(n.x - size.x + spot.x); n.y = Math.round(n.y - size.y + spot.y); }
+  const i = g.nodes.indexOf(group);
+  g.nodes[i] = { ...group, ...(group.size ? { size: { ...group.size, w: now.w, h: now.h } } : {}), init: { ...group.init, width: now.w, height: now.h, members: [...members, ...added] } };
+}
+
 /** What the person changed since `base`, in words and in the cards' own lines. */
 function theirChanges(base: SavedGraph, now: SavedGraph): string {
   const has = new Set(now.nodes.map((n) => n.id));
@@ -327,10 +365,24 @@ function glance(v: unknown): string {
 }
 
 type Answers = Record<string, unknown>;
+const isTable = (v: unknown): v is Record<string, unknown>[] => Array.isArray(v) && v.length > 0 && v.every((r) => r !== null && typeof r === "object" && !Array.isArray(r));
+const ERROR_CELL = /^#(?:[A-Z/0-9]+[!?]|N\/A)$/;
+
+/** A changed table or list as how many rows it has and how many differ, with any new errors in its cells. */
+function moves(was: unknown, v: unknown[]): string {
+  const before = Array.isArray(was) ? was : [], word = isTable(v) ? "rows" : "values";
+  const old = before.map((r) => JSON.stringify(r)), differ = v.filter((r, i) => JSON.stringify(r) !== old[i]).length;
+  const errorsIn = (rows: unknown[]) => rows.flatMap((r) => (r !== null && typeof r === "object" ? Object.values(r) : [r])).filter((c) => typeof c === "string" && ERROR_CELL.test(c)) as string[];
+  const errors = errorsIn(v), more = errors.length - errorsIn(before).length;
+  return [
+    before.length === v.length ? `${v.length} ${word}, ${differ} changed` : `${before.length} → ${v.length} ${word}`,
+    more > 0 && `${more} more error ${more === 1 ? "cell" : "cells"} (${[...new Set(errors)].slice(0, 3).join(", ")})`,
+  ].filter(Boolean).join(", ");
+}
 const errorOf = (v: unknown): string | undefined => (v && typeof v === "object" && "error" in v ? `${(v as { error: string }).error} ${(v as { message?: string }).message ?? ""}`.trim() : undefined);
 
 /** The answers that moved between two runs, a card a line, errors first. */
-function answersTold(before: Answers, after: Answers, g: SavedGraph, added: string[], told: string[]): string {
+function answersTold(before: Answers, after: Answers, g: SavedGraph, added: string[], told: string[], detail: boolean): string {
   // A Format Controller repeats what it is docked to, and a table's changed rows are told by themselves.
   const repeats = new Set([...told, ...g.nodes.filter((n) => n.type === "FormatControllerNode").map((n) => n.id)]);
   // A note's text carries an id made anew each run.
@@ -346,6 +398,7 @@ function answersTold(before: Answers, after: Answers, g: SavedGraph, added: stri
       const error = errorOf(v);
       if (error) { if (errorOf(was[out]) !== error) errors.push(`${name}: ${error}`); }
       else if (isDrawn(v)) moved.push(`${name}: redrawn`);
+      else if (!detail && card in before && Array.isArray(v) && (v.length > CARD_PREVIEW_ROWS || Array.isArray(was[out]) && (was[out] as unknown[]).length > CARD_PREVIEW_ROWS)) moved.push(`${name}: ${moves(was[out], v)}`);
       else if (v !== null || (was[out] ?? null) !== null) moved.push(card in before ? `${name}: ${glance(was[out] ?? null)} → ${glance(v)}` : `${name}: ${glance(v)}`);
     }
   }
@@ -374,8 +427,9 @@ export async function editGraph(req: EditRequest, opts: RunOptions, runs: typeof
     // Of a chain of cards the last is the answer; the ones before it are the way there.
     const steps = new Set(put.connections.map((c) => c.source));
     const names = put.nodes.map((n) => n.id).filter((id) => !steps.has(id));
-    const found = plainValue(await runs(made as unknown as Parameters<typeof runGraph>[0], { ...opts, untrusted: true, byName: true, set: req.set, out: req.out?.length ? req.out : names })) as Answers;
-    return { told: answersText(found) };
+    const points: string[] = [];
+    const found = await runs(made as unknown as Parameters<typeof runGraph>[0], { ...opts, untrusted: true, byName: true, set: req.set, out: req.out?.length ? req.out : names, points: (l) => { points.push(l); } });
+    return { told: [...points, answersText(plainValue(found) as Answers), unitNote(found)].filter(Boolean).join("\n\n") };
   }
   // Where both set one thing the person's stands and the rest of the edit goes in. A card the edit builds on that is
   // gone takes the edit's meaning with it, so then nothing does.
@@ -384,12 +438,16 @@ export async function editGraph(req: EditRequest, opts: RunOptions, runs: typeof
   const leftOut = clash.length ? `Left out: your change to ${clash.join(", ")}, which the person had changed too. Theirs stands, and the rest of ${req.back === undefined ? "your edit" : "the undo"} is in. Say so.` : "";
   const hard = hardIssues(validateGraph(graph)).filter((i) => !wrong.has(i.message));
   if (hard.length && req.back === undefined) return { refused: `With what the person changed meanwhile, the edit no longer fits:\n${formatIssues(hard)}`, told: theirs };
-  placeAdded(graph, edit.added);
-  const run = async (g: SavedGraph): Promise<Answers> => plainValue(await runs(g as unknown as Parameters<typeof runGraph>[0], { ...opts, untrusted: true, byName: true })) as Answers;
+  const into = req.group === undefined ? null : groupNamed(graph, req.group);
+  if (into) placeInGroup(graph, edit.added, into.id); else placeAdded(graph, edit.added);
+  const run = async (g: SavedGraph, points: string[]): Promise<Answers> => plainValue(await runs(g as unknown as Parameters<typeof runGraph>[0], { ...opts, untrusted: true, byName: true, points: (l) => { points.push(l); } })) as Answers;
+  const had: string[] = [], points: string[] = [];
   let answers: string;
   try {
-    const before = await run(now);
-    answers = answersTold(before, await run(graph), graph, edit.added, Object.keys(req.rows ?? {}));
+    const before = await run(now, had);
+    answers = answersTold(before, await run(graph, points), graph, edit.added, [...Object.keys(req.rows ?? {}), ...Object.keys(req.columns ?? {})], !!req.detail);
+    // What was so before the edit isn't news.
+    answers = [...points.filter((l) => !had.includes(l)), answers].join("\n\n");
   } catch (e) { answers = `It couldn't be run: ${e instanceof Error ? e.message : String(e)}`; }
   let asked = "";
   if (req.then?.length) {

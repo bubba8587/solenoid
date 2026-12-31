@@ -6,7 +6,7 @@ import type { EditRequest } from "./editGraph";
 import type { AppSide, RunOptions } from "./runGraph";
 
 /** What the document open has worked out on screen. */
-export type Seen = Pick<AppSide, "onScreen" | "live">;
+export type Seen = Pick<AppSide, "onScreen" | "live" | "updating">;
 
 export type AgentJob =
   | { do: "guide" }
@@ -36,7 +36,7 @@ const files = Object.fromEntries(READS.map((name) => [name, (...args: unknown[])
 async function start() {
   const { loadWasmEngine } = await import("../engineWasm");
   await loadWasmEngine();
-  const parts = await Promise.all([import("./cards"), import("./editGraph"), import("./readGraph"), import("./runGraph"), import("../graphValidate")]);
+  const parts = await Promise.all([import("./cards"), import("./editGraph"), import("./readGraph"), import("./runGraph"), import("../graphValidate"), import("./runNotes")]);
   for (const door of ["fetch", "XMLHttpRequest", "WebSocket", "EventSource", "WebTransport", "Worker", "SharedWorker", "importScripts", "indexedDB", "caches", "BroadcastChannel"]) {
     for (let o: object | null = self; o; o = Object.getPrototypeOf(o) as object | null) {
       try { delete (o as Record<string, unknown>)[door]; } catch { /* fixed in place: the content policy still holds */ }
@@ -50,9 +50,9 @@ const loaded = start();
 void loaded.then(() => scope.postMessage({ ready: true }));
 
 async function work(job: AgentJob, folders: { vault?: string; data?: string; app: AppSide }): Promise<AgentReply> {
-  const [cards, edits, reads, runs, checks] = await loaded;
+  const [cards, edits, reads, runs, checks, { unitNote }] = await loaded;
   const notes: string[] = [];
-  const opts: RunOptions = { ...folders, app: { ...folders.app, ...("onScreen" in job ? job.onScreen : {}) }, untrusted: true, note: (l) => { notes.push(l); }, fs: files };
+  const opts: RunOptions = { ...folders, app: { ...folders.app, ...("onScreen" in job ? job.onScreen : {}) }, untrusted: true, note: (l) => { if (!notes.includes(l)) notes.push(l); }, fs: files };
   const say = (text: string, ok = true): AgentReply => ({ ok, text, notes });
   if (job.do === "guide") return say(cards.cardGuide());
   if (job.do === "find") return say(job.words.trim() ? cards.findCards(job.words) : cards.cardList());
@@ -70,8 +70,8 @@ async function work(job: AgentJob, folders: { vault?: string; data?: string; app
   if (hard.length || !graph) return say(checks.formatIssues(hard), false);
   if (job.do === "check") return { ...say(issues.length ? checks.formatIssues(issues) : "OK"), graph: JSON.stringify(graph) };
   if (job.do === "read") return say(edits.readableText(graph, job.only));
-  const answers = runs.plainValue(await runs.runGraph(graph as unknown as Parameters<typeof runs.runGraph>[0], { ...opts, set: job.set, out: job.out })) as Record<string, unknown>;
-  return say(edits.answersText(answers));
+  const answers = await runs.runGraph(graph as unknown as Parameters<typeof runs.runGraph>[0], { ...opts, byName: true, set: job.set, out: job.out, points: (l) => { notes.push(l); } });
+  return say([edits.answersText(runs.plainValue(answers) as Record<string, unknown>), unitNote(answers)].filter(Boolean).join("\n\n"));
 }
 
 scope.onmessage = async ({ data }) => {

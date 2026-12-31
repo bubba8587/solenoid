@@ -233,6 +233,16 @@ describe("an edit worked out while the person works", () => {
     expect(lit).not.toHaveBeenCalled();
   });
 
+  it("a dry run says what the edit would do and changes nothing", async () => {
+    await open(bill(), "Bill");
+    const before = JSON.stringify(live.g);
+    const r = await call("edit_graph", { change: { Price: { value: "30" } }, dry_run: true });
+    expect(r).toMatchObject({ ok: true, text: expect.stringMatching(/^Nothing was changed[^]*Total: 100 → 120/) });
+    expect(await call("edit_graph", { change: { Total: { op: "nope" } }, dry_run: true })).toMatchObject({ ok: false, text: expect.stringContaining("would be refused") });
+    expect(JSON.stringify(live.g)).toBe(before);
+    expect((await call("undo_edits")).text).toContain("no edits of yours");
+  });
+
   it("two calls at once: neither edit is lost", async () => {
     await open(bill(), "Shop");
     const both = await Promise.all([call("edit_graph", ask), call("edit_graph", { change: { Qty: { value: "5" } } })]);

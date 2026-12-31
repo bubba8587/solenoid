@@ -5,7 +5,8 @@ import type { NodeCatalogEntry } from "../AddNodeMenu";
 import { formulaFunctionNames } from "../excelFunctions";
 import { formulaHomes } from "../formulaCards";
 import { signatureFor } from "../formulaSignatures";
-import { NODE_CATALOG } from "../nodeCatalog";
+import { buildCatalog } from "../catalogUtils";
+import { initPackFormulas } from "../formulaExtensions";
 
 /** How many of the cards found lend their functions: past the first few a card is a loose match. */
 const NEAR_CARDS = 6;
@@ -18,12 +19,16 @@ let _all: Fn[] | null = null;
 
 function all(): Fn[] {
   if (_all) return _all;
-  const homes = formulaHomes(), leaves = new Map(flattenLeaves(NODE_CATALOG).map((l) => [l.leaf.type, l]));
+  // Every pack's functions and cards work in a run, switched on in Settings or not.
+  initPackFormulas();
+  const homes = formulaHomes(), leaves = new Map(flattenLeaves(buildCatalog(false)).map((l) => [l.leaf.type, l]));
   return (_all = formulaFunctionNames().map((name) => {
     const home = homes.get(name), at = home && leaves.get(home.type);
+    const [args, note] = (signatureFor(name) ?? "").split(" \u2014 ");
     return {
-      name, call: `${name}(${signatureFor(name) ?? ""})`, card: at && classOf(at.leaf),
-      group: at?.categoryPath[0] ?? "Formula only", about: at?.leaf.description?.split(/(?<=\.)\s/)[0] ?? "",
+      name, call: `${name}(${args})`, card: at && classOf(at.leaf),
+      group: at?.categoryPath[0] ?? "Formula only",
+      about: [at?.leaf.description?.split(/(?<=\.)\s/)[0], note && `${note[0].toUpperCase()}${note.slice(1)}.`].filter(Boolean).join(" "),
     };
   }));
 }

@@ -787,6 +787,16 @@ impl<'a> Eval<'a> {
     }
 }
 
+/// A LAMBDA where a value belongs: one that takes no arguments is told how to be called.
+pub(crate) fn uncalled(l: &LambdaV) -> V {
+    let text = if l.params.is_empty() && l.eta.is_none() {
+        "A LAMBDA is called to give its value, even with no arguments: write λ1(), not λ1"
+    } else {
+        "LAMBDA needs arguments. Use it inside MAP, REDUCE, BYROW, SCAN or MAKEARRAY"
+    };
+    V::err(sol_error(ErrorCode::Value, text))
+}
+
 impl Eval<'_> {
     fn site(&self, raw: &str, args: &[Ast]) -> Rc<Site> {
         let key = raw.as_ptr();
@@ -818,10 +828,7 @@ impl Eval<'_> {
 
     pub fn run(&self, ast: &Ast, env: &Rc<Env>) -> V {
         match self.eval(ast, env) {
-            V::Lambda(_) => V::err(sol_error(
-                ErrorCode::Value,
-                "LAMBDA needs arguments. Use it inside MAP, REDUCE, BYROW, SCAN or MAKEARRAY",
-            )),
+            V::Lambda(l) => uncalled(&l),
             V::Fx(code) => V::err(fx_error_to_sol(code)),
             list @ V::List(_) => crate::excel_functions::solenoid_errors(list),
             other => other,

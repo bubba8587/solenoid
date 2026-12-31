@@ -497,9 +497,7 @@ impl Body {
             }
         };
         match r {
-            V::Lambda(_) => {
-                err(ErrorCode::Value, "LAMBDA needs arguments. Use it inside MAP, REDUCE, BYROW, SCAN or MAKEARRAY")
-            }
+            V::Lambda(l) => crate::eval::uncalled(&l),
             V::Fx(code) => V::err(crate::excel_functions::fx_error_to_sol(code)),
             other => other,
         }

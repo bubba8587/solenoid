@@ -6,11 +6,13 @@ sessions sweep verbatim to `archive/dev-notes-history.md` — read a digest here
 first; drill into the archive (or `git log`) only for the mechanics of a
 specific item.
 
-### SESSION DIGEST (2026-12-31: pinned cards and cable walking; cloud session)
+### SESSION DIGEST (2026-12-31: pinned cards, cable walking and the Claude tools; cloud session)
 
 - **A pin is a card, not an output** (`tree/specs/canvas/pinned-cards.md`), so a Dashboard pins and a card with several outputs shows them all in the HUD. `P` pins the selection.
 - **`Q` opens the pinned cards**, their real faces copied off the canvas and laid out large in the graph's own arrangement.
 - **`I` and `O` walk the selected card's inputs and outputs** (`tree/specs/canvas/canvas-interactions.md` § Walking the cables). Isolate, still off, moved from `I` to `S`.
+- **A Claude session's sixteen findings from a 50-card graph** ([[mcp-server#What a run points out]]): runs point out repeated and error-dropped rows, a one-item list and column units; edits take columns, a group and a dry run, and answer shorter; pack functions are found with their arguments. "OR hides errors" and "a cabled list reads one item per row" were both a list typed as one quoted item. The Solver's shadow price is in the goal's unit, and Road Routes keeps its routes through an upstream error.
+- Open: whether `ISIN` of one value answers one value ([`needs-author.md`](needs-author.md)), and a picture of the canvas for an AI app ([`queue/shells.md`](queue/shells.md)).
 
 ### SESSION DIGEST (2026-12-30: CSV import, typed lists, dashboards that fill, gray pieces; cloud session)
 

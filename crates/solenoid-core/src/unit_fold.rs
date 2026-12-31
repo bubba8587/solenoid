@@ -64,10 +64,7 @@ fn read_in(base: f64, u: Option<&DisplayUnit>) -> f64 {
 
 fn normalize(v: V) -> V {
     match v {
-        V::Lambda(_) => V::err(sol_error(
-            ErrorCode::Value,
-            "LAMBDA needs arguments. Use it inside MAP, REDUCE, BYROW, SCAN or MAKEARRAY",
-        )),
+        V::Lambda(l) => crate::eval::uncalled(&l),
         V::Fx(m) => V::err(fx_error_to_sol(m)),
         other => other,
     }

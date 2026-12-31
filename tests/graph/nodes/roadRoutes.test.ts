@@ -3,8 +3,8 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { RoadRoutesNode, GeocodeNode } from "../../../src/graph/nodes/connection";
 import { routeBlocks, MAX_REQUESTS } from "../../../src/graph/roadProvider";
 import { extractInit } from "../../../src/graph/nodeInit";
-import { isSolError, type SolError } from "../../../src/graph/errorValue";
-import { whenConnectionsSettled } from "../../../src/graph/connectionStore";
+import { isSolError, solError, type SolError } from "../../../src/graph/errorValue";
+import { connectionStore, refreshConnection, whenConnectionsSettled } from "../../../src/graph/connectionStore";
 
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; vi.restoreAllMocks(); });
@@ -77,6 +77,25 @@ describe("Road Routes", () => {
     // Another pass with the same places asks the server nothing.
     await n.data({ from: [depots], to: [stops] });
     expect(urls).toHaveLength(1);
+  });
+
+  it("asks nothing again when its places come back after an error, a blank or other places upstream", async () => {
+    const urls = routeServer();
+    const n = make(), here = { from: [depots], to: [stops] };
+    await n.data(here);
+    await whenConnectionsSettled([n.id]);
+    const first = (await n.data(here)).routes;
+    for (const gap of [solError("#VALUE!", "a formula broke"), null]) {
+      await n.data({ from: [depots], to: [gap] });
+      expect(connectionStore.getState(n.id).status).toBe("idle");
+      expect((await n.data(here)).routes).toEqual(first);
+      expect(connectionStore.getState(n.id)).toMatchObject({ status: "ok", rows: 6 });
+    }
+    expect(urls).toHaveLength(1);
+    refreshConnection(n.id);
+    await n.data(here);
+    await whenConnectionsSettled([n.id]);
+    expect(urls).toHaveLength(2);
   });
 
   it("reads each side by position, [name], [lat], [lon], and refuses one it can't before asking the server", async () => {

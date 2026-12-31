@@ -262,3 +262,80 @@ describe("a graph as a model reads it", () => {
     await expect(edit(long(), { change: { N: { body: `${CUT}4000 characters, starting xxx\u27e7` } } })).rejects.toThrow("which would lose the rest of it");
   });
 });
+
+describe("the columns of a table", () => {
+  const TABLE = JSON.stringify([{ name: "Store", type: "string", values: ["a", "b"] }, { name: "Hrs", type: "number", values: [4, 5] }, { name: "Pay", type: "number", expr: "@Hrs * 20" }]);
+  const stores = () => graph(`S: FrameInputNode frameText=${JSON.stringify(TABLE)}\nF: FilterFrameNode str:column0="Hrs" str:value0="4" frame<-S.frame`);
+  const table = (g: SavedGraph) => (JSON.parse(card(g, "S").init.frameText as string) as { name: string; type: string; cells: string[]; expr?: string }[]);
+  const cols = (columns: object) => edit(stores(), { columns: { S: columns as never } });
+
+  it("are added in place, set, renamed and removed, the rest left alone", async () => {
+    const { graph: g, told } = await cols({ add: [{ name: "Limit", formula: "=@Hrs + 1", after: "Store" }, { name: "Open", values: [true, null] }], set: { Hrs: { values: [6, null] } }, remove: ["Pay"] });
+    expect(table(g!).map((c) => [c.name, c.type, c.expr ?? c.cells])).toEqual([["Store", "string", ["a", "b"]], ["Limit", "number", "@Hrs + 1"], ["Hrs", "number", ["6", ""]], ["Open", "logical", ["TRUE", ""]]]);
+    expect(told).toContain("S's columns now: Store (text), Limit = @Hrs + 1, Hrs (numbers), Open (TRUE or FALSE)");
+  });
+
+  it("a formula becomes typed cells and back", async () => {
+    expect(table((await cols({ set: { Pay: { formula: null, values: [1, 2] } } })).graph!)[2]).toMatchObject({ cells: ["1", "2"] });
+    expect(table((await cols({ set: { Hrs: { formula: "ROW()" } } })).graph!)[1]).toMatchObject({ expr: "ROW()" });
+  });
+
+  it("a renamed or removed column names what still says the old name", async () => {
+    expect((await cols({ rename: { Hrs: "Hours" } })).told).toContain(`Still saying "Hrs", now "Hours": S's own "Pay", F.`);
+    expect((await cols({ remove: ["Hrs"] })).told).toContain('Still saying "Hrs", which is gone: F.');
+  });
+
+  it("refuses what would land wrong", async () => {
+    for (const [asked, says] of [
+      [{ set: { Hr: { values: [1, 2] } } }, 'S has no column "Hr". Its columns: Store, Hrs, Pay'], [{ add: [{ name: "hrs" }] }, 'has a column "hrs" already'],
+      [{ set: { Hrs: { values: [1] } } }, "S has 2 rows"], [{ set: { Hrs: { values: ["x", 1] } } }, "isn't one"], [{ add: [{ name: "N", formula: "1 +" }] }, "doesn't parse"],
+      [{ rename: { Hrs: "Store" } }, "already"], [{ remove: ["Store", "Hrs", "Pay"] }, "no columns"],
+    ] as const) await expect(cols(asked), says).rejects.toThrow(says);
+  });
+});
+
+describe("cards added to a group", () => {
+  const grouped = (extra = {}) => graph('A: ValueInputNode value="1"\nG: GroupNode label="Inputs" members=["A"] width=300 height=300\nUnder: ValueInputNode value="2"\nBeside: ValueInputNode value="3"', {
+    positions: { G: { x: 0, y: 0 }, A: { x: 24, y: 58 }, Under: { x: 20, y: 400 }, Beside: { x: 400, y: 58 }, ...extra },
+  });
+  const at = (g: SavedGraph, id: string) => { const n = card(g, id); return { x: n.x, y: n.y, w: n.size?.w ?? (n.init.width as number), h: n.size?.h ?? (n.init.height as number) }; };
+
+  it("are members, inside its box, clear of each other and of everything outside", async () => {
+    const { graph: g } = await edit(grouped(), { cards: ["B: ArithmeticNode a<-A.value", "C: ArithmeticNode a<-B.result"], group: "inputs" });
+    expect(card(g!, "G").init.members).toEqual(["A", "B", "C"]);
+    const box = at(g!, "G");
+    for (const id of ["A", "B", "C"]) {
+      const c = at(g!, id);
+      expect(c.x >= box.x && c.y >= box.y && c.x + c.w <= box.x + box.w && c.y + c.h <= box.y + box.h, id).toBe(true);
+    }
+    const apart = (a: ReturnType<typeof at>, b: ReturnType<typeof at>) => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+    expect(apart(at(g!, "A"), at(g!, "B")) && apart(at(g!, "B"), at(g!, "C")) && apart(at(g!, "A"), at(g!, "C"))).toBe(true);
+    expect(apart(box, at(g!, "Under"))).toBe(true);
+  });
+
+  it("refuses a group that isn't there, naming those that are, and a group with nothing to add", async () => {
+    await expect(edit(grouped(), { cards: ["B: ValueInputNode"], group: "Outputs" })).rejects.toThrow('No group is called "Outputs". The groups: G (Inputs)');
+    await expect(edit(grouped(), { change: { A: { value: "2" } }, group: "G" })).rejects.toThrow("adds none");
+  });
+});
+
+describe("what an edit answers", () => {
+  const rows = JSON.stringify(JSON.stringify([{ name: "K", type: "number", values: Array.from({ length: 40 }, (_, i) => i) }]));
+  const big = () => graph(`Rate: ValueInputNode value="2"\nT: FrameInputNode frameText=${rows}\nC: ComputedColumnNode str:name="Z" expr="IF(@K > 37, 1 / (r - 2), @K * (@K > 34) * r)" sideVars=["r"] frame<-T.frame r<-Rate.value`);
+  it("a long table is how many rows changed and any new errors, its rows only when asked", async () => {
+    const change = { Rate: { value: "3" } };
+    const { told } = await edit(big(), { change });
+    expect(told).toContain("C: 40 rows, 5 changed");
+    expect(told).not.toContain('"K":0');
+    expect((await edit(big(), { change, detail: true })).told).toContain('"K":0');
+    const back = await edit(set(big(), "Rate", "3"), { change: { Rate: { value: "2" } } });
+    expect(back.told).toMatch(/C: 40 rows, 5 changed, 2 more error cells \(#DIV\/0!\)/);
+  });
+
+  it("points out what the edit brought, not what was so before", async () => {
+    const join = (right: string) => graph(`L: FrameInputNode frameText="Town,Site\\nWaco,1"\nR: FrameInputNode frameText="Town,Base\\n${right}"\nJ: JoinNode str:leftKey="Town" left<-L.frame right<-R.frame`);
+    const add = { rows: { R: { add: [{ Town: "Waco", Base: "y" }] } } };
+    expect((await edit(join("Waco,x"), add)).told).toContain("J repeats 1 left row");
+    expect((await edit(join("Waco,x\\nWaco,z"), { change: { L: { label: "Left" } } })).told).not.toContain("repeats");
+  });
+});

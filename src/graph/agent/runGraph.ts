@@ -36,7 +36,7 @@ import { frameFormatStore, type FrameColumnFormat } from "../frameFormatStore";
 import { restoreLiterals } from "../literalFields";
 import { remapNodeRefs, type NodeRefs } from "../persistenceCore";
 import { reconcileFcTypes } from "../fcReconcile";
-
+import { runNotes } from "./runNotes";
 
 type SavedNode = {
   id: string;
@@ -95,7 +95,7 @@ export function plainValue(v: unknown, type?: FrameColType): unknown {
   return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, plainValue(x)]));
 }
 
-export interface AppSide { held: { vault?: boolean; data?: boolean }; demo: boolean; onScreen?: string[]; live?: LiveCard[] }
+export interface AppSide { held: { vault?: boolean; data?: boolean }; demo: boolean; onScreen?: string[]; live?: LiveCard[]; /** Cards still loading on the person's screen, and what each says of it. */ updating?: Record<string, string> }
 /** A card that ran on the person's screen and can't run here: its save, what it was given and what it answered. */
 export interface LiveCard { card: SavedNode; inputs: Record<string, unknown[]>; outputs: Record<string, unknown> }
 /** Stands for a folder the person hasn't allowed, so a card that reads it fails and never reads the demo vault instead. */
@@ -124,7 +124,9 @@ export interface RunOptions {
   untrusted?: boolean;
   /** Hold its scripts alone: Node has no worker to keep one in, so it would run with the person's own reach. */
   holdScripts?: boolean;
-  /** The only cards to print, by name; every card when empty. */
+  /** Hears what the answers don't say of themselves (`runNotes`). */
+  points?: (line: string) => void;
+  /** The only cards to print, by name, or one output of a card as `Card.output`; every card when empty. */
   out?: string[];
 }
 
@@ -185,11 +187,14 @@ export function formulaGraph(expr: string, set: Record<string, string> = {}): Sa
 function missingAnswers(cards: [GraphNode, string | undefined][], scriptsOnly = false, app?: AppSide): string[] {
   const held: string[] = [];
   const failed: string[] = [];
+  const updating: string[] = [];
   const visit = (node: GraphNode, docName?: string) => {
     const name = docName ?? nameOf(node, node.constructor.name);
     const connection = connectionStore.getState(node.id);
     const unread = app && connection.status !== "ok" ? whyUnread(node, app) : null;
-    if (scriptGate.waiting(node.id)) held.push(`${name} (a script)`);
+    const busy = connection.status === "gated" && docName ? app?.updating?.[docName] : undefined;
+    if (busy !== undefined) updating.push(busy ? `${name} (${busy})` : name);
+    else if (scriptGate.waiting(node.id)) held.push(`${name} (a script)`);
     else if (unread) held.push(`${name} (${unread})`);
     else if (connection.status === "gated") held.push(`${name} (the network)`);
     else if (connection.status === "error") failed.push(`${name} (${connection.message ?? "no reason given"})`);
@@ -199,6 +204,7 @@ function missingAnswers(cards: [GraphNode, string | undefined][], scriptsOnly = 
   const shown = (app?.onScreen ?? []).filter((n) => [...held, ...failed].some((h) => h.startsWith(`${n} (`)));
   return [
     ...(held.length ? [`Not run: ${held.join(", ")}. What they feed has no real answer.${scriptsOnly ? " --scripts runs a script, with everything you can reach on this computer." : ""}`] : []),
+    ...(updating.length ? [`Still updating on the person's screen: ${updating.join(", ")}. What ${updating.length === 1 ? "it feeds" : "they feed"} has no answer yet. It isn't broken: ask again shortly.`] : []),
     ...(failed.length ? [`Failed to load: ${failed.join(", ")}. What they feed has no real answer.`] : []),
     ...(shown.length ? [`On the person's own screen ${shown.join(", ")} ${shown.length === 1 ? "has its" : "have their"} data and ${shown.length === 1 ? "works" : "work"}: only this run was without it. Don't report ${shown.length === 1 ? "it" : "them"} as broken.`] : []),
   ];
@@ -318,7 +324,19 @@ export async function runGraph(g: SavedGraph, opts: RunOptions = {}): Promise<Re
     if (hits.length !== 1) throw new Error(`--set ${name}: ${hits.length} cards share that name.`);
     setInput(byId.get(hits[0].id)!, name, text);
   }
-  const printed = opts.out?.length ? new Set(opts.out.flatMap((want) => named("--out", want)).map((sn) => sn.id)) : null;
+  // A card's outputs to print, all of them where null.
+  const printed = opts.out?.length ? new Map<string, Set<string> | null>() : null;
+  for (const want of opts.out ?? []) {
+    const dot = want.lastIndexOf(".");
+    const whole = dot < 1 || g.nodes.some((sn) => sameName(sn.name ?? "", want) || sameName(nameOf(byId.get(sn.id)!, sn.type), want));
+    for (const sn of named("--out", whole ? want : want.slice(0, dot))) {
+      if (whole) { printed!.set(sn.id, null); continue; }
+      const outs = Object.keys(byId.get(sn.id)!.outputs), key = outs.find((k) => sameName(k, want.slice(dot + 1)));
+      if (!key) throw new Error(`--out ${want}: ${sn.name ?? sn.id} has no output "${want.slice(dot + 1)}". Its outputs: ${outs.join(", ")}.`);
+      const had = printed!.get(sn.id);
+      if (had !== null) printed!.set(sn.id, new Set([...(had ?? []), key]));
+    }
+  }
 
   let values = await computeAll(editor, engine);
   if (opts.vault || opts.data || opts.tasknotes || opts.app) {
@@ -341,6 +359,17 @@ export async function runGraph(g: SavedGraph, opts: RunOptions = {}): Promise<Re
     (opts.note ?? console.error)(`${opts.run}: ${sink.statusMessage ?? sink.status ?? "ran"}`);
   }
   for (const note of missingAnswers(g.nodes.map((sn) => [byId.get(sn.id)!, sn.name]), opts.holdScripts && !opts.untrusted, opts.app)) (opts.note ?? console.error)(note);
+  if (opts.points) {
+    // Only what the printed answers come from.
+    const from = new Set(printed ? printed.keys() : g.nodes.map((sn) => sn.id));
+    for (const id of from) for (const c of g.connections) if (c.target === id) from.add(c.source);
+    const cards = g.nodes.filter((sn) => from.has(sn.id)).map((sn) => [sn.name ?? sn.id, sn] as const);
+    const read = await Promise.all(cards.map(async ([name, sn]): Promise<[string, GraphNode, Record<string, unknown>]> => {
+      const node = byId.get(sn.id)!;
+      return [name, node, (node instanceof Nodes.FilterFrameNode ? await resolveFrameRefs(values.get(node.id)) : values.get(node.id)) as Record<string, unknown>];
+    }));
+    for (const line of runNotes(read)) opts.points(line);
+  }
   const seen = new Map<string, number>();
   const out: Record<string, unknown> = {};
   for (const sn of g.nodes) {
@@ -351,7 +380,8 @@ export async function runGraph(g: SavedGraph, opts: RunOptions = {}): Promise<Re
     seen.set(label, n);
     const key = n === 1 ? label : `${label} #${n}`;
     if (printed && !printed.has(sn.id)) continue;
-    out[key] = await resolveFrameRefs(values.get(node.id) ?? {});
+    const own = printed?.get(sn.id), all = (values.get(node.id) ?? {}) as Record<string, unknown>;
+    out[key] = await resolveFrameRefs(own ? Object.fromEntries(Object.entries(all).filter(([k]) => own.has(k))) : all);
   }
   return out;
 }

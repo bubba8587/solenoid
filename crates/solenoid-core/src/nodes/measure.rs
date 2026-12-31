@@ -96,8 +96,12 @@ impl Measure {
         }
     }
 
-    /// The unit of one of this per one of `per`, in its derived form: a shadow price, $ per kg.
+    /// The unit of one of this per one of `per`, in its derived form: a shadow price, $ per kg. Per a plain number it is
+    /// this unit itself, so miles stay miles.
     pub fn per(&self, per: &Measure) -> Measure {
+        if per.plain() {
+            return self.clone();
+        }
         let dim = dim_div(&self.dim, &per.dim);
         let one = (!is_dimensionless(&dim)).then(|| {
             Rc::new(UnitCell {

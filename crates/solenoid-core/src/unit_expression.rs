@@ -509,10 +509,7 @@ fn run_framed(
         }
     };
     Some(match &raw {
-        V::Lambda(_) => V::err(sol_error(
-            ErrorCode::Value,
-            "LAMBDA needs arguments. Use it inside MAP, REDUCE, BYROW, SCAN or MAKEARRAY",
-        )),
+        V::Lambda(l) => crate::eval::uncalled(l),
         V::List(items) => V::List(Rc::new(
             items
                 .iter()
@@ -631,10 +628,7 @@ pub fn expression_units(src: &str, env: &Env, order: &[String]) -> Option<V> {
     }
     let raw = ev.run(&ast, &Rc::new(run_env));
     let mut result = match &raw {
-        V::Lambda(_) => V::err(sol_error(
-            ErrorCode::Value,
-            "LAMBDA needs arguments. Use it inside MAP, REDUCE, BYROW, SCAN or MAKEARRAY",
-        )),
+        V::Lambda(l) => crate::eval::uncalled(l),
         V::List(items) => V::List(Rc::new(
             items
                 .iter()

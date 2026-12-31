@@ -14,6 +14,7 @@ import { settleStandoffs } from "./standoffs";
 import { measuredBox } from "./nodeSize";
 import { getOwningEditor } from "./activeGraph";
 import { settleOverlaps } from "./groupPush";
+import { GROUP_HEADER, GROUP_MIN_H, GROUP_MIN_W, GROUP_PAD } from "./groupBox";
 import { separateAll, type PushBox } from "./groupPushCore";
 
 const GROUP_DEFAULT_COLOR = "gray";
@@ -34,11 +35,6 @@ export function majorityColor(nodes: GraphNode[]): string {
 
 type Editor = GraphEditor<Schemes>;
 
-// Creation, within-group Tidy and autofit must share these, or Cleanup's tidy-then-autofit cycle drifts the box each run.
-export const GROUP_PAD = 24;
-export const GROUP_HEADER = 34; // matches GroupNode.css
-export const GROUP_MIN_W = 140;
-export const GROUP_MIN_H = 90;
 
 export function withLockedGroupsPinned(editor: Editor, pinned: Set<string> = new Set()): Set<string> {
   const set = new Set(pinned);

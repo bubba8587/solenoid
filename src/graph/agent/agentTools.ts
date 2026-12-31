@@ -85,10 +85,12 @@ async function onScreen(p: Place, now: string): Promise<Seen> {
   const editor = getEditor(), engine = getEngine();
   if (!p.open || !editor || !engine) return {};
   const saved = new Map((JSON.parse(now) as SavedGraph).nodes.map((n) => [n.id, n]));
-  const seen: Required<Seen> = { onScreen: [], live: [] };
+  const seen: Required<Seen> = { onScreen: [], live: [], updating: {} };
   for (const node of editor.getNodes()) {
     const name = nodeNameStore.get(node.id), card = name === undefined ? undefined : saved.get(name);
-    if (!card || (connectionStore.getState(node.id).status !== "ok" && !(node instanceof ScriptNode))) continue;
+    const state = connectionStore.getState(node.id);
+    if (card && state.status === "loading") seen.updating[card.id] = state.message?.replace(/…$/, "") ?? "";
+    if (!card || (state.status !== "ok" && !(node instanceof ScriptNode))) continue;
     if (!(node instanceof ScriptNode)) seen.onScreen.push(card.id);
     if (node instanceof LocalFileNode || node instanceof VaultFolderNode || !engine.isCached(node.id)) continue;
     try {
@@ -160,9 +162,15 @@ const ANSWERS: Answers = {
     return say([p.open ? openTold() : `${p.name}, not open`, read.text].join("\n\n"));
   },
 
-  async edit_graph({ file, ask, ...asked }, signal) {
+  async edit_graph({ file, ask, dry_run, ...asked }, signal) {
     const p = await placeOf(file);
     if (!p) return unknown(file);
+    if (dry_run) {
+      const now = textOf(p);
+      if (now === null) return refuse(`"${p.name}" can't be read just now.`);
+      const tried = await runAgentJob({ do: "edit", onScreen: await onScreen(p, now), request: { base: shown.get(p.id) ?? now, now, ...asked, then: ask } }, signal);
+      return replied({ ...tried, text: `Nothing was changed: this is ${tried.ok ? "what the edit would do. Send it again without dry_run to make it" : "why the edit would be refused"}.\n\n${tried.text}` });
+    }
     const r = await change(p, "saved", (now) => ({ base: shown.get(p.id) ?? now, ...asked, then: ask }), signal, (now, after) => {
       // Ten edits in a row leave one way back: to the graph as the person last had it.
       const last = edits.get(p.id);

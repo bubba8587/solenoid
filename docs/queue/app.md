@@ -205,3 +205,4 @@ Checked against the code 2026-12-28: all four open, none unproven.
   "unknown name \"le\"" (the name is `lte`). `src/graph/graphValidate.ts` checks no `condConfig` op against the core's
   list; it should refuse it with the nearest name, as it does an unknown setting value.
   *Ready: it is a check in a tool, and no line of the landing test holds, so an agent picks (the test is agent-made; its rank isn't listed) (`Chain: triage`, 2026-12-28).*
+- [ ] **A Frame Filter says on its card when it dropped rows for an error** in the column it tests, as a Join notes repeated rows (`JoinNote.tsx`). An AI app is told already (`filterNote`, `runNotes.ts`); a person sees only a shorter table.

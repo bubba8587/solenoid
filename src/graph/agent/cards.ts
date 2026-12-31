@@ -1,7 +1,7 @@
 // [[B13]] aiInScope, [[mcp-server#The tools]]
 import { buildGroundingSpec } from "../aiGrounding";
 import { flattenLeaves, searchLeaves } from "../catalogSearch";
-import { NODE_CATALOG } from "../nodeCatalog";
+import { buildCatalog } from "../catalogUtils";
 import { functionIndex, functionsFor, functionsNamed, functionsOfCard } from "./functions";
 
 const MAX_FOUND = 25;
@@ -28,7 +28,7 @@ export const cardList = (): string => entries().map(line).join("\n");
 export function findCards(words: string): string {
   const byClass = new Map(entries().map((e) => [classOf(e), e]));
   const shown = new Map<string, string>();
-  const leaves = searchLeaves(flattenLeaves(NODE_CATALOG), words);
+  const leaves = searchLeaves(flattenLeaves(buildCatalog(false)), words);
   for (const leaf of leaves) {
     const cls = (leaf.create() as object).constructor.name, entry = byClass.get(cls);
     if (!entry || shown.has(cls)) continue;

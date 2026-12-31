@@ -336,9 +336,6 @@ pub fn write(g: &Js, names: &[String], order: &[String]) -> String {
             .map(|p| {
                 let mut o = Obj::new();
                 o.insert("nodeId".into(), Js::String(name_of(s(field(p, "nodeId")))));
-                if let Some(k) = field(p, "outputKey") {
-                    o.insert("outputKey".into(), k.clone());
-                }
                 Js::Object(o)
             })
             .collect();

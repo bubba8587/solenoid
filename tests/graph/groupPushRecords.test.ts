@@ -8,7 +8,8 @@ import { DisplayNode } from "../../src/graph/nodes/display";
 import { setGroupsCollapsed } from "../../src/graph/groupPush";
 import { standoffStore } from "../../src/graph/standoffs";
 import { swapSelectionSlots } from "../../src/graph/canvasCommands";
-import { autofitGroupWithHistory, createGroupFromSelection, GROUP_PAD, GROUP_HEADER } from "../../src/graph/groupLogic";
+import { autofitGroupWithHistory, createGroupFromSelection } from "../../src/graph/groupLogic";
+import { GROUP_PAD, GROUP_HEADER } from "../../src/graph/groupBox";
 
 type Pos = { x: number; y: number };
 

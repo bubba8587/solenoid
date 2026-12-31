@@ -543,3 +543,21 @@ describe("Solver Specific row", () => {
     expect(lines[lines.length - 1]["Cost of Rule"]).toBe(2);
   });
 });
+
+describe("Solver: a shadow price's unit", () => {
+  it("is the goal's own per a plain number, miles in miles, and the goal's per the limit's where that has one", () => {
+    const options = (unit?: object) => ({ __frame: true, columns: [
+      { name: "Route", type: "string", values: ["a", "b"] },
+      { name: "Drive", type: "number", values: [10, 20], unit: { dim: { length: 1 }, display: "mi" } },
+      { name: "Need", type: "number", values: [1, 3], ...(unit ? { unit } : {}) },
+    ] });
+    const price = (unit?: object) => {
+      const { out } = solve(options(unit), [{ of: "Need", sign: "ge", limit: 8 }], "Drive", "min");
+      return (out.limits as { columns: { name: string; values: number[]; unit?: { display?: string; dim: object } }[] }).columns.find((c) => c.name === "Shadow Price")!;
+    };
+    // The cheapest need costs 20 miles for 3.
+    expect(price().unit?.display).toBe("mi");
+    expect(price().values[0]).toBeCloseTo(20 / 3, 6);
+    expect(price({ dim: { mass: 1 }, display: "kg" }).unit?.dim).toEqual({ length: 1, mass: -1 });
+  });
+});

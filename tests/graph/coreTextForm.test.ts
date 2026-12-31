@@ -25,7 +25,7 @@ const TEXTS = [
   `A: ValueInputNode label="x" value="5" lit:{} str:{}\nB: DisplayNode in<-A.value\n${SIDECAR}`,
   `A: MathFnNode op="abs" lit:x=1.5 lit:"rate.annual"=2 str:"{{ a-b }}"="hi there" "λ1"=3\n---\n{}`,
   `B: DisplayNode "my in"<-A."out put"\nA: ValueInputNode\n${SIDECAR}`,
-  `A: ValueInputNode\n---\n{ "v": 1, "positions": { "A": { "x": 1.25, "y": -0 } }, "pins": [{ "nodeId": "A", "outputKey": "value" }], "savedAt": 1700000000000, "packs": ["finance"], "meta": { "tags": ["a"] }, "palette": { "base": "x" }, "standoffs": [], "comments": [{ "nodeId": "A", "text": "c" }] }`,
+  `A: ValueInputNode\n---\n{ "v": 1, "positions": { "A": { "x": 1.25, "y": -0 } }, "pins": [{ "nodeId": "A" }], "savedAt": 1700000000000, "packs": ["finance"], "meta": { "tags": ["a"] }, "palette": { "base": "x" }, "standoffs": [], "comments": [{ "nodeId": "A", "text": "c" }] }`,
   `A: ValueInputNode\nA: DisplayNode\n---\n{}`,
   `A ValueInputNode\n---\n{}`,
   `A: ValueInputNode bad\n---\n{}`,
