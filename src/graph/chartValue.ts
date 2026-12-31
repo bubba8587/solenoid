@@ -302,6 +302,8 @@ export interface UsMapPayload {
   /** The region and line groups' names, where the pins aren't colored by category (then a group indexes `cCats`). */
   groups?: string[];
   lines?: UsMapLayer;
+  /** Texts at places of their own. */
+  labels?: UsMapLayer;
   /** Rows without a finite latitude and longitude in range, the layers' included. */
   skipped: number;
 }

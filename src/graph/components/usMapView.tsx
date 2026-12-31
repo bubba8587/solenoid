@@ -10,10 +10,12 @@ import {
   usMapGeometry, placePins, placeOn, zoomBox, panBox, fitBox, greatCircle, groundCircle, regionShape, inState, clusterPins,
   type Box, type PlacedPin,
 } from "../geo/usMapLayout";
+import { placeLabels, POSTAL, type LabelAsk } from "../geo/usMapLabels";
 import { LEGEND_H, legendEntries, mapLegendFit, mapLegendSide } from "../geo/usMapLegend";
-import { legendMaxRows } from "./figureRoom";
+import { legendMaxRows, moreText } from "./figureRoom";
 import { LEGEND_GAP, LegendAround, SCALE_H, SideScale, rowInsets } from "./SeriesLegend";
-import { MoreList } from "./MoreButton";
+import { MoreList, useLeftOut } from "./MoreButton";
+import { fitText, textWidth, useAppFaces } from "./textWidth";
 import { useChartColors } from "./chartCore";
 import { FigureScope, useSeriesColors } from "./seriesColors";
 import { themeColor } from "./themeColor";
@@ -33,6 +35,14 @@ const CLUSTER_PX = 22;
 const REGION_PAD = 7;
 /** A shape column's values take these in turn. */
 const SHAPES: readonly MarkerShape[] = ["circle", "square", "diamond", "triangle", "cross", "star", "wye"];
+/** The longest a label draws, in px at the usual text size, before it ends in an ellipsis. */
+const LABEL_MAX = 130;
+/** What a permanent label is of: a text of the Labels table, a region, a pin, a state. Its size is
+ *  beside a pin's. */
+type LabelKind = "text" | "region" | "pin" | "state";
+const LOOK: Record<LabelKind, { size: number; weight: number }> = {
+  text: { size: 1.2, weight: 500 }, region: { size: 1.2, weight: 600 }, pin: { size: 1, weight: 400 }, state: { size: 1, weight: 400 },
+};
 /** A press that moves less than this many px is a click, not a pan. */
 const CLICK_SLOP = 4;
 
@@ -71,6 +81,8 @@ function shapePath(shape: MarkerShape, r: number): string {
 
 /** What the map is narrowed to: a state, or a color category (the pins' and the layers' groups alike). */
 type Filter = { kind: "state"; id: string; name: string } | { kind: "cat"; name: string };
+/** A label as placed: its middle, in map units. */
+interface MapLabel { key: string; text: string; x: number; y: number }
 type Hover = { x: number; y: number; body: ReactNode };
 /** What a press began on, read before the press captures the pointer. */
 type Pressed = { state?: string; pin?: number; cluster?: number[] };
@@ -87,6 +99,7 @@ export const UsMapView = memo(function UsMapView({ payload, options, width: figW
   const land = themeColor("--surface-raised", "#2a2d31", scope);
   const border = themeColor("--border-strong", "#555", scope);
   const ink = themeColor("--text-dim", "#888", scope);
+  const textInk = themeColor("--text", "#ddd", scope);
   const { paths, box: home } = usMapGeometry(payload.scope);
   const { pins, off } = useMemo(() => placePins(payload, payload.scope), [payload]);
   const [view, setView] = useState<Box>(home);
@@ -206,6 +219,15 @@ export const UsMapView = memo(function UsMapView({ payload, options, width: figW
     }
     return out;
   }, [payload, shownPins]);
+  /** The Labels table's places: a state keeps the texts in it, a category all of them. */
+  const texts = useMemo(() => {
+    const l = payload.labels;
+    if (!l) return [];
+    return l.lat.flatMap((lat, k) => {
+      const at = filter?.kind === "state" && !inState(filter.id, l.lon[k], lat) ? null : placeOn(l.lon[k], lat, payload.scope);
+      return at ? [{ x: at[0], y: at[1], k }] : [];
+    });
+  }, [payload, filter]);
   const spokes = useMemo(() => {
     const { toLat, toLon } = payload;
     if (!toLat || !toLon) return [];
@@ -244,6 +266,7 @@ export const UsMapView = memo(function UsMapView({ payload, options, width: figW
     ...shownPins.map((p): [number, number] => [p.x, p.y]),
     ...lines.flatMap((g) => g.places.map((p) => p.at)),
     ...spokes.map((s) => s.places[1].at),
+    ...texts.map((t): [number, number] => [t.x, t.y]),
   ];
   const fit = () => setView(fitBox(everything(), home, mapH / width));
   // A filter frames what it keeps, a state's whole outline with it.
@@ -350,6 +373,63 @@ export const UsMapView = memo(function UsMapView({ payload, options, width: figW
 
   const zoomed = view.w < home.w - 0.5 || filter != null;
   const fs = 9 * fscale;
+
+  // The labels that are always there, first come first placed: the person's own texts, region names, the pins' (a larger
+  // pin ahead of a smaller one), then the states' in what room is left.
+  const faces = useAppFaces();
+  const labels = useMemo(() => {
+    const placed: Record<LabelKind, MapLabel[]> = { text: [], region: [], pin: [], state: [] };
+    let left = 0;
+    const asks: (LabelAsk & { kind: LabelKind; key: string; text: string })[] = [];
+    /** Asks for `text` centered on the first free of `at`, given its own width and height in map units. */
+    const ask = (kind: LabelKind, key: string, text: string | undefined, at: (w: number, h: number) => [number, number][]) => {
+      const whole = text?.trim();
+      if (!whole) return;
+      const px = fs * LOOK[kind].size, style = { weight: LOOK[kind].weight };
+      const shown = fitText(whole, px, LABEL_MAX * fscale, style);
+      const w = textWidth(shown, px, style) * unit, h = px * 1.15 * unit;
+      asks.push({ kind, key, text: shown, w, h, at: at(w, h) });
+    };
+    const nearby = (x: number, y: number, h: number): [number, number][] => [0, -1, 1, -2, 2, -3, 3].map((k) => [x, y + k * h]);
+    const alone = clusters ? clusters.filter((c) => c.members.length === 1).map((c) => pinByI.get(c.members[0])!) : shownPins;
+    const blocked = [
+      ...alone.map((p) => ({ x: p.x, y: p.y, r: radius(p.i) })),
+      ...(clusters ?? []).filter((c) => c.members.length > 1).map((c) => ({ x: c.x, y: c.y, r: 13 })),
+    ].map(({ x, y, r }) => ({ x: x - r * unit, y: y - r * unit, w: 2 * r * unit, h: 2 * r * unit }));
+
+    for (const { x, y, k } of texts) ask("text", `t${k}`, payload.labels?.name[k], (_w, h) => nearby(x, y, h));
+    if (options.regionlabels) for (const { group, places } of regions) {
+      const x = places.reduce((t, p) => t + p.at[0], 0) / places.length, y = places.reduce((t, p) => t + p.at[1], 0) / places.length;
+      ask("region", `r${group}`, groupNames[group], (_w, h) => nearby(x, y, h));
+    }
+    if (options.annotate) {
+      const size = payload.s;
+      const order = size ? [...alone].sort((a, b) => (size[b.i] ?? -Infinity) - (size[a.i] ?? -Infinity)) : alone;
+      for (const p of order) ask("pin", `p${p.i}`, payload.text?.[p.i], (w, h) => {
+        const r = (radius(p.i) + 3) * unit;
+        return [[p.x + r + w / 2, p.y], [p.x - r - w / 2, p.y], [p.x, p.y - r - h / 2], [p.x, p.y + r + h / 2]];
+      });
+    }
+    if (options.statelabels) for (const s of paths) {
+      const { x, y, w: across, h: down } = s.nameAt;
+      const fits = [s.name, POSTAL[s.id]].find((t) => (textWidth(t, fs) + 4) * unit <= across);
+      if (fits && fs * 1.15 * unit <= down) ask("state", `s${s.id}`, fits, (_w, h) => ([[x, y], [x, y - h], [x, y + h]] as [number, number][]).filter(([, at]) => Math.abs(at - y) + h / 2 <= down / 2));
+    }
+    placeLabels(asks, blocked).forEach((at, n) => {
+      const { kind, key, text } = asks[n];
+      if (at) placed[kind].push({ key, text, x: at[0], y: at[1] }); else if (kind !== "state") left++;
+    });
+    return { ...placed, left };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [options, payload, paths, shownPins, texts, clusters, regions, unit, fs, faces]);
+  // Told of labels left out, the Expand button is as wide as its count.
+  const expandW = useLeftOut(labels.left) && labels.left > 0 ? textWidth(moreText(labels.left), 9) + 28 : 26;
+  const drawLabels = (kind: LabelKind) => labels[kind].length > 0 && (
+    <g pointerEvents="none" textAnchor="middle" fill={kind === "state" ? ink : textInk} fontWeight={LOOK[kind].weight}
+      fontSize={fs * LOOK[kind].size} stroke={land} strokeWidth={2.5} strokeLinejoin="round" style={{ paintOrder: "stroke" }}>
+      {labels[kind].map((l) => <text key={l.key} transform={`translate(${l.x},${l.y}) scale(${unit})`} dy="0.35em">{l.text}</text>)}
+    </g>
+  );
   const chip = { fontSize: fs, padding: "0 5px", lineHeight: 1.5, background: "var(--surface)", color: "var(--text-dim)", border: "1px solid var(--border)", borderRadius: 3, cursor: "pointer" } as const;
   const ramped = (to: string) => `linear-gradient(${to}, ${[0, 0.25, 0.5, 0.75, 1].map((t) => ramp(t, options.cmap)).join(",")})`;
   const legendEl = (legendAll.length > 0 || payload.cRange) && (
@@ -434,6 +514,7 @@ export const UsMapView = memo(function UsMapView({ payload, options, width: figW
             <path d={d} fill={colorOf(group)} stroke={colorOf(group)} strokeWidth={2 * REGION_PAD * unit} strokeLinejoin="round" strokeLinecap="round" />
           </g>
         ))}
+        {drawLabels("state")}
         {rings.map(({ i, d }) => {
           const card = (
             <>
@@ -472,17 +553,18 @@ export const UsMapView = memo(function UsMapView({ payload, options, width: figW
               ))
             : shownPins.map(drawPin)}
         </g>
+        {(["pin", "region", "text"] as const).map((k) => <g key={k}>{drawLabels(k)}</g>)}
       </svg>
       </LegendAround>
       {/* Clear of the card's Expand button, which holds the corner. */}
-      <div style={{ position: "absolute", right: Math.max(26, mapRight + 2), top: mapTop + 2, display: "flex", gap: 3, alignItems: "center" }}>
+      <div style={{ position: "absolute", right: Math.max(expandW, mapRight + 2), top: mapTop + 2, display: "flex", gap: 3, alignItems: "center" }}>
         {filter && (
           <button type="button" className="nodrag" title="Show everything" style={chip}
             onClick={(e) => { e.stopPropagation(); setFilter(null); fitTo.current = true; }}>
             {filter.name || "(blank)"} ✕
           </button>
         )}
-        {(pins.length > 0 || lines.length > 0) && (
+        {(pins.length > 0 || lines.length > 0 || texts.length > 0) && (
           <button type="button" className="nodrag" title="Fit to what the map shows" aria-label="Fit" style={{ ...chip, padding: 3, display: "inline-flex" }}
             onClick={(e) => { e.stopPropagation(); fit(); }}>
             <FitIcon size={12 * fscale} />

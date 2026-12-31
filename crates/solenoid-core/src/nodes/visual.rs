@@ -320,9 +320,8 @@ pub(crate) fn parse_chart_options(input: &str) -> Obj {
         match key.as_str() {
             "title" | "xlabel" | "ylabel" | "color" | "x" | "s" | "c" | "annotate" | "by" | "lat" | "lon"
             | "sync_id" | "order" | "symbol" | "ring" | "to_lat" | "to_lon" | "region" => text(&mut o, &key),
-            "grid" | "annot" | "cbar" | "brush" | "connect_nulls" | "reversed" | "cluster" | "geodesic" => {
-                flag(&mut o, &key)
-            }
+            "grid" | "annot" | "cbar" | "brush" | "connect_nulls" | "reversed" | "cluster" | "geodesic"
+            | "statelabels" | "regionlabels" => flag(&mut o, &key),
             "size_min" | "size_max" => put_num(&mut o, &key, to_num(val).filter(|n| *n > 0.0).map(|n| n.min(80.0))),
             "curve" => word(
                 &mut o,
@@ -2946,8 +2945,11 @@ fn us_map_figure(c: &mut Call, opts: Obj) -> Answer {
     }
     let lines = {
         let (cats, at) = if shared { (&mut cats, &mut cat_at) } else { (&mut groups, &mut group_at) };
-        map_lines(&first(c, "lines"), cats, at)?
+        let refusal = "Lines need a name, a latitude and a longitude per row, in that order (a group fourth)";
+        map_places(&first(c, "lines"), refusal, Some((cats, at)))?
     };
+    let refusal = "Labels need a text, a latitude and a longitude per row, in that order";
+    let labels = map_places(&first(c, "labels"), refusal, None)?;
     let p = payload.as_object_mut().expect("an object");
     if shared {
         p.insert("cCats".into(), strs(&cats));
@@ -2957,6 +2959,10 @@ fn us_map_figure(c: &mut Call, opts: Obj) -> Answer {
     if let Some((layer, off)) = lines {
         skipped += off;
         p.insert("lines".into(), layer);
+    }
+    if let Some((layer, off)) = labels {
+        skipped += off;
+        p.insert("labels".into(), layer);
     }
     p.insert("skipped".into(), jn(skipped as f64));
     p.insert("names".into(), Json::Object(names));
@@ -2985,19 +2991,21 @@ fn miles_per(col: &Column, what: &str) -> Result<f64, V> {
     }
 }
 
-/// The map's Lines, a table of places in row order read by position like every table of places: `[name], [lat], [lon]`,
-/// and a group fourth, a line per group. Its rows without a place on the globe are counted, not drawn; an unwired or
+/// The map's Lines or Labels, a table of places in row order read by position like every table of places: `[name], [lat],
+/// [lon]`, and for Lines a group fourth, a line per group. Its rows without a place on the globe are counted, not drawn; an unwired or
 /// empty socket draws none.
-fn map_lines(v: &Cv, cats: &mut Vec<String>, at: &mut HashMap<String, usize>) -> Result<Option<(Json, usize)>, V> {
+fn map_places(
+    v: &Cv,
+    refusal: &str,
+    mut groups: Option<(&mut Vec<String>, &mut HashMap<String, usize>)>,
+) -> Result<Option<(Json, usize)>, V> {
     let cols = frame_columns(v);
+    let group_col = cols.get(3).filter(|_| groups.is_some());
     if cols.is_empty() {
         return Ok(None);
     }
     if cols.len() < 3 {
-        return Err(err(
-            ErrorCode::Shape,
-            "Lines need a name, a latitude and a longitude per row, in that order (a group fourth)",
-        ));
+        return Err(err(ErrorCode::Shape, refusal));
     }
     let lats = col_numbers(cols.get(1));
     let lons = col_numbers(cols.get(2));
@@ -3013,7 +3021,7 @@ fn map_lines(v: &Cv, cats: &mut Vec<String>, at: &mut HashMap<String, usize>) ->
             off += 1;
             continue;
         }
-        if let Some(g) = cols.get(3) {
+        if let (Some(g), Some((cats, at))) = (group_col, groups.as_mut()) {
             let t = shown_text(g, r, g.format.as_ref()).unwrap_or_default();
             group.push(jn(category(cats, at, t) as f64));
         }
@@ -3022,7 +3030,7 @@ fn map_lines(v: &Cv, cats: &mut Vec<String>, at: &mut HashMap<String, usize>) ->
         name.push(Json::String(shown_text(&cols[0], r, cols[0].format.as_ref()).unwrap_or_default()));
     }
     let mut layer = json!({ "lat": lat, "lon": lon, "name": name });
-    if let Some(g) = cols.get(3) {
+    if let Some(g) = group_col {
         let o = layer.as_object_mut().expect("an object");
         o.insert("group".into(), Json::Array(group));
         o.insert("groupName".into(), Json::String(g.name.clone()));
@@ -3032,7 +3040,7 @@ fn map_lines(v: &Cv, cats: &mut Vec<String>, at: &mut HashMap<String, usize>) ->
 
 // ─── Chart Builder ──────────────────────────────────────────────────────────────
 
-const CB_STR_KEYS: [&str; 68] = [
+const CB_STR_KEYS: [&str; 70] = [
     "title",
     "xlabel",
     "ylabel",
@@ -3101,6 +3109,8 @@ const CB_STR_KEYS: [&str; 68] = [
     "to_lat",
     "to_lon",
     "region",
+    "statelabels",
+    "regionlabels",
 ];
 const CB_NUM_KEYS: [&str; 17] = [
     "linewidth",

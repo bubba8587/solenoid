@@ -13,6 +13,7 @@ specific item.
 - **`I` and `O` walk the selected card's inputs and outputs** (`tree/specs/canvas/canvas-interactions.md` § Walking the cables). Isolate, still off, moved from `I` to `S`.
 - **A Claude session's sixteen findings from a 50-card graph** ([[mcp-server#What a run points out]]): runs point out repeated and error-dropped rows, a one-item list and column units; edits take columns, a group and a dry run, and answer shorter; pack functions are found with their arguments. "OR hides errors" and "a cabled list reads one item per row" were both a list typed as one quoted item. The Solver's shadow price is in the goal's unit, and Road Routes keeps its routes through an upstream error.
 - **`ISIN` of one value is one answer** (author 2026-12-31), its card on the Boolean-or-list output Between has. Road Routes tells copies of a place from two places sharing a name.
+- **The US Map has labels that stay** (`tree/specs/computation/chart-figure-catalog.md` § US Map): pins by `annotate`, text anywhere by a Labels table, states and regions by a switch each.
 - Open: a picture of the canvas for an AI app ([`queue/shells.md`](queue/shells.md)).
 
 ### SESSION DIGEST (2026-12-30: CSV import, typed lists, dashboards that fill, gray pieces; cloud session)

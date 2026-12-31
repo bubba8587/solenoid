@@ -2,13 +2,14 @@
 // The US Map figure's geometry: the state outlines as SVG paths and each pin's place, both in the 975×610 Albers USA frame.
 import { albersUsa, US_FRAME } from "./albersUsa";
 import type { UsMapPayload } from "../chartValue";
+import { nameSpot, type NameSpot } from "./usMapLabels";
 import states from "./usStates.json";
 
 export type UsMapScope = UsMapPayload["scope"];
 export type Box = { x: number; y: number; w: number; h: number };
 
 interface StateRecord { id: string; name: string; rings: number[][] }
-export interface StatePath { id: string; name: string; d: string; box: Box }
+export interface StatePath { id: string; name: string; d: string; box: Box; /** Where its name goes. */ nameAt: NameSpot }
 
 const PROJ = albersUsa();
 const OFF_48 = new Set(["02", "15"]);
@@ -42,8 +43,17 @@ export function usMapGeometry(scope: UsMapScope): { paths: StatePath[]; box: Box
         grow(x, y);
         sx0 = Math.min(sx0, x); sy0 = Math.min(sy0, y); sx1 = Math.max(sx1, x); sy1 = Math.max(sy1, y);
       };
-      const d = s.rings.map((r) => ringPath(r, project, both)).join("");
-      return { id: s.id, name: s.name, d, box: { x: sx0, y: sy0, w: sx1 - sx0, h: sy1 - sy0 } };
+      // The name goes on the largest part: the ring whose own box is widest and tallest.
+      let main: [number, number][] = [], most = -1;
+      const d = s.rings.map((r) => {
+        const pts: [number, number][] = [];
+        const path = ringPath(r, project, (x, y) => { both(x, y); pts.push([x, y]); });
+        const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+        const size = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));
+        if (size > most) { most = size; main = pts; }
+        return path;
+      }).join("");
+      return { id: s.id, name: s.name, d, box: { x: sx0, y: sy0, w: sx1 - sx0, h: sy1 - sy0 }, nameAt: nameSpot(main) };
     });
   const pad = 8;
   const box = scope === "all50"

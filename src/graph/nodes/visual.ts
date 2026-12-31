@@ -476,7 +476,8 @@ export class UsMapNode extends GraphNode {
   static socketDocs: Record<string, string> = {
     frame: "A pin per row, placed by its Latitude and Longitude columns (Lat, Lon and Lng also read). A row without both draws no pin.",
     lines: "A line through each row in row order: a name, a latitude and a longitude, read by position. A fourth column groups the rows, a line per group.",
-    options: "key=value pairs separated by semicolons. lat and lon name the place columns, c a color column, s a size column, symbol a shape column, annotate the label and hover the columns the hover card shows; region a column that groups pins into shaded regions, ring a radius column (or one radius) in miles, to_lat and to_lon a second place each pin draws a line to; also title, color, marker, markersize, size_min, size_max, alpha, linewidth, cmap, cluster, geodesic, order (c's categories in color order, so two maps color alike), and palette (a color for each category, such as palette=Late:red, Done:green).",
+    labels: "Text anywhere on the map, a row each: the text, a latitude and a longitude, read by position.",
+    options: "key=value pairs separated by semicolons. lat and lon name the place columns, c a color column, s a size column, symbol a shape column and hover the columns the hover card shows; region a column that groups pins into shaded regions, ring a radius column (or one radius) in miles, to_lat and to_lon a second place each pin draws a line to. Labels that stay on the map: annotate a column whose text goes beside each pin, statelabels=on and regionlabels=on. Also title, color, marker, markersize, size_min, size_max, alpha, linewidth, cmap, cluster, geodesic, order (c's categories in color order, so two maps color alike), and palette (a color for each category, such as palette=Late:red, Done:green).",
   };
 
   label: string;
@@ -498,6 +499,11 @@ export class UsMapNode extends GraphNode {
       { name: "Lon", type: "number", cells: [-97.74, -92.29, -83.92] },
       { name: "Route", type: "string", cells: ["East", "East", "East"] },
     ] },
+    labels: { columns: [
+      { name: "Text", type: "string", cells: ["Oil country", "Gulf of Mexico", "New depot in May"] },
+      { name: "Lat", type: "number", cells: [32.0, 27.5, 39.1] },
+      { name: "Lon", type: "number", cells: [-102.1, -91.0, -94.6] },
+    ] },
   };
 
   constructor(init?: { label?: string; scope?: UsMapScope }) {
@@ -506,6 +512,7 @@ export class UsMapNode extends GraphNode {
     if (init?.scope === "all50") this.scope = "all50";
     this.addInput("frame", frameIn("Pins"));
     this.addInput("lines", frameIn("Lines"));
+    this.addInput("labels", frameIn("Labels"));
     this.addInput("options", strIn("Options"));
     this.addOutput("chart", chartOut("Chart"));
   }
@@ -976,10 +983,10 @@ export class QuiverNode extends GraphNode {
 
 // ─── Chart Builder ────────────────────────────────────────────────────────────
 
-const CB_STR_FIELDS = ["title", "xlabel", "ylabel", "color", "grid", "marker", "pielabels", "radarscale", "plotby", "stacked", "secondary_y", "brush", "zoom", "layout", "tiers", "fit", "critical", "baseline", "arrows", "today", "weekends", "labels", "histogram", "minutes", "window", "columns", "collapse", "week", "fiscal_start", "status", "group_by", "cardsize", "cardstyle", "clamp", "show", "lanes", "facet", "x", "y", "s", "c", "annotate", "by", "linestyle", "aspect", "cmap", "annot", "fmt", "cbar", "origin", "yscale", "period", "curve", "connect_nulls", "reversed", "xscale", "legend_pos", "sync_id", "lat", "lon", "symbol", "hover", "cluster", "geodesic", "ring", "to_lat", "to_lon", "region"] as const;
+const CB_STR_FIELDS = ["title", "xlabel", "ylabel", "color", "grid", "marker", "pielabels", "radarscale", "plotby", "stacked", "secondary_y", "brush", "zoom", "layout", "tiers", "fit", "critical", "baseline", "arrows", "today", "weekends", "labels", "histogram", "minutes", "window", "columns", "collapse", "week", "fiscal_start", "status", "group_by", "cardsize", "cardstyle", "clamp", "show", "lanes", "facet", "x", "y", "s", "c", "annotate", "by", "linestyle", "aspect", "cmap", "annot", "fmt", "cbar", "origin", "yscale", "period", "curve", "connect_nulls", "reversed", "xscale", "legend_pos", "sync_id", "lat", "lon", "symbol", "hover", "cluster", "geodesic", "ring", "to_lat", "to_lon", "region", "statelabels", "regionlabels"] as const;
 /** The fields that are discrete picks (a checkbox or a dropdown): plain card settings with no socket, since nobody
  *  drives a grid line or a colormap from a cable. The rest (text, column names, numbers) keep their sockets. */
-export const CB_PICK_FIELDS: ReadonlySet<string> = new Set(["grid", "brush", "marker", "clamp", "pielabels", "radarscale", "plotby", "stacked", "zoom", "layout", "tiers", "fit", "critical", "baseline", "arrows", "today", "weekends", "labels", "histogram", "minutes", "collapse", "week", "fiscal_start", "status", "group_by", "cardsize", "cardstyle", "linestyle", "aspect", "yscale", "cmap", "annot", "cbar", "origin", "period", "curve", "connect_nulls", "reversed", "xscale", "legend_pos", "cluster", "geodesic"]);
+export const CB_PICK_FIELDS: ReadonlySet<string> = new Set(["grid", "brush", "marker", "clamp", "pielabels", "radarscale", "plotby", "stacked", "zoom", "layout", "tiers", "fit", "critical", "baseline", "arrows", "today", "weekends", "labels", "histogram", "minutes", "collapse", "week", "fiscal_start", "status", "group_by", "cardsize", "cardstyle", "linestyle", "aspect", "yscale", "cmap", "annot", "cbar", "origin", "period", "curve", "connect_nulls", "reversed", "xscale", "legend_pos", "cluster", "geodesic", "statelabels", "regionlabels"]);
 const CB_NUM_FIELDS = ["xmin", "xmax", "ymin", "ymax", "linewidth", "markersize", "alpha", "fontsize", "vmin", "vmax", "center", "maxgap", "wrap", "bar_radius", "inner_radius", "start_angle", "end_angle", "pad_angle", "tick_angle", "size_min", "size_max"] as const;
 
 export class ChartBuilderNode extends GraphNode {

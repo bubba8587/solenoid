@@ -37,6 +37,18 @@ describe("US Map", () => {
     expect(num.cCats).toBeUndefined();
   });
 
+  it("takes texts at places of their own, by position, and reads the switches for state and region names", () => {
+    const n = new UsMapNode();
+    const texts = (cols: number) => frame([{ name: "T", type: "string", values: ["Gulf", "Lost"] }, { name: "A", type: "number", values: [27.5, null] }, { name: "B", type: "number", values: [-91, -90] }].slice(0, cols));
+    const run = (labels: unknown) => n.data({ frame: [PLACES], labels: [labels], options: ["statelabels=on; regionlabels=off"] }).chart as ChartValue | SolError;
+    const out = run(texts(3));
+    expect(payload(out).labels).toEqual({ name: ["Gulf"], lat: [27.5], lon: [-91] });
+    expect(payload(out).skipped).toBe(3);
+    expect((out as ChartValue).options).toMatchObject({ statelabels: true, regionlabels: false });
+    expect(run(texts(2))).toMatchObject({ code: "#SHAPE!", message: expect.stringContaining("Labels need a text") });
+    expect(payload(map(new UsMapNode(), PLACES)).labels).toBeUndefined();
+  });
+
   it("refuses a named column the data lacks, data with no place columns, and a size column of text", () => {
     for (const [f, o, code] of [
       [PLACES, "c=Region", "#REF!"],

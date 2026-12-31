@@ -63,7 +63,11 @@ export interface ChartOptions {
   y?: string[];
   s?: string;
   c?: string;
+  /** The column whose text labels each point. */
   annotate?: string;
+  /** The US Map's other permanent labels: every state's name, and each region's. */
+  statelabels?: boolean;
+  regionlabels?: boolean;
   /** The US Map's latitude and longitude columns, by plotly's `scatter_geo` names. */
   lat?: string;
   lon?: string;
@@ -120,7 +124,7 @@ export type ChartBuilderKey =
   | "x" | "y" | "s" | "c" | "annotate" | "by" | "linestyle" | "aspect" | "xmin" | "xmax"
   | "ymin" | "ymax" | "linewidth" | "markersize" | "alpha" | "fontsize"
   | "cmap" | "vmin" | "vmax" | "center" | "annot" | "fmt" | "cbar" | "origin" | "yscale" | "maxgap" | "period"
-  | "lat" | "lon" | "symbol" | "hover" | "size_min" | "size_max" | "cluster" | "geodesic" | "ring" | "to_lat" | "to_lon" | "region";
+  | "lat" | "lon" | "symbol" | "hover" | "size_min" | "size_max" | "cluster" | "geodesic" | "ring" | "to_lat" | "to_lon" | "region" | "statelabels" | "regionlabels";
 
 export type ChartTargetId =
   | "column" | "bar" | "line" | "area" | "scatter" | "xyline"
@@ -160,7 +164,7 @@ const CONTOUR_KEYS: readonly ChartBuilderKey[] = ["title", "xlabel", "ylabel", "
 const FIELD_KEYS: readonly ChartBuilderKey[] = ["title", "cmap", "fontsize"];
 const USMAP_KEYS: readonly ChartBuilderKey[] =
   ["title", "fontsize", "lat", "lon", "c", "s", "symbol", "annotate", "hover", "color", "marker", "markersize", "size_min", "size_max", "alpha",
-    "linewidth", "cluster", "region", "ring", "to_lat", "to_lon", "geodesic", "cmap", "legend_pos"];
+    "linewidth", "cluster", "region", "ring", "to_lat", "to_lon", "geodesic", "statelabels", "regionlabels", "cmap", "legend_pos"];
 const HEATMAP_KEYS: readonly ChartBuilderKey[] =
   ["title", "xlabel", "ylabel", "cmap", "center", "vmin", "vmax", "annot", "fmt", "cbar", "aspect", "origin", "fontsize"];
 
