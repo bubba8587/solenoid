@@ -75,6 +75,7 @@ describe("US Map layers' geometry", () => {
     expect(b.w).toBeLessThan(home.w);
     expect(b.h / b.w).toBeCloseTo(home.h / home.w, 6);
     expect(fitBox([], home)).toEqual(home);
+    expect(fitBox([[400, 300]], home, undefined, 6).w).toBeCloseTo(home.w / 6, 6);
     // A square box frames a tall state by its height, not at the whole map's wide aspect.
     const tall = fitBox([[600, 300], [640, 400]], home, 1);
     expect(tall.h).toBeCloseTo(100 * 1.16, 6);
@@ -98,5 +99,12 @@ describe("a region's tight shape", () => {
     expect(shape.links.some(([a, b]) => [a, b].some((p) => p[0] === 400))).toBe(false);
     expect(shape.triangles.every((t) => t.every((p) => p[0] !== 400))).toBe(true);
     expect(shape.dots).toHaveLength(7);
+  });
+
+  it("a tight clump doesn't cut off the rest of a spread-out group", () => {
+    const clump: [number, number][] = [[0, 0], [2, 0], [0, 2], [2, 2], [1, 1]], spread: [number, number][] = [[30, 0], [60, 10], [90, 0], [75, 40], [40, 45]];
+    const alone = (pts: [number, number][], [x, y]: [number, number]) => !regionShape(pts, 5).links.some(([a, b]) => [a, b].some((p) => p[0] === x && p[1] === y));
+    for (const p of spread) expect(alone([...clump, ...spread], p)).toBe(false);
+    expect(alone([...clump, ...spread, [600, 0]], [600, 0])).toBe(true);
   });
 });

@@ -320,7 +320,7 @@ pub(crate) fn parse_chart_options(input: &str) -> Obj {
         match key.as_str() {
             "title" | "xlabel" | "ylabel" | "color" | "x" | "s" | "c" | "annotate" | "by" | "lat" | "lon"
             | "sync_id" | "order" | "symbol" | "ring" | "to_lat" | "to_lon" | "region" => text(&mut o, &key),
-            "grid" | "annot" | "cbar" | "brush" | "connect_nulls" | "reversed" | "cluster" | "geodesic"
+            "grid" | "annot" | "cbar" | "brush" | "connect_nulls" | "reversed" | "cluster" | "geodesic" | "autofit"
             | "statelabels" | "regionlabels" => flag(&mut o, &key),
             "size_min" | "size_max" => put_num(&mut o, &key, to_num(val).filter(|n| *n > 0.0).map(|n| n.min(80.0))),
             "curve" => word(
@@ -3040,7 +3040,7 @@ fn map_places(
 
 // ─── Chart Builder ──────────────────────────────────────────────────────────────
 
-const CB_STR_KEYS: [&str; 70] = [
+const CB_STR_KEYS: [&str; 71] = [
     "title",
     "xlabel",
     "ylabel",
@@ -3111,6 +3111,7 @@ const CB_STR_KEYS: [&str; 70] = [
     "region",
     "statelabels",
     "regionlabels",
+    "autofit",
 ];
 const CB_NUM_KEYS: [&str; 17] = [
     "linewidth",

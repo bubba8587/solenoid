@@ -3,7 +3,7 @@
 // selected (`.ownwheel`), and `nodrag nopan` keep the card and the canvas still under a drag. A double click goes back to
 // the whole map. A click on a state, a legend entry or a pin narrows what the map shows, on the map alone
 // ([[chart-figure-catalog#US Map]]).
-import { memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ChartOptions, MarkerShape } from "../nodes/chartOptions";
 import type { UsMapPayload, UsMapLayer } from "../chartValue";
 import {
@@ -43,6 +43,8 @@ type LabelKind = "text" | "region" | "pin" | "state";
 const LOOK: Record<LabelKind, { size: number; weight: number }> = {
   text: { size: 1.2, weight: 500 }, region: { size: 1.2, weight: 600 }, pin: { size: 1, weight: 400 }, state: { size: 1, weight: 400 },
 };
+/** The closest a map opens, so one pin comes with the state around it. */
+const OPENS_CLOSEST = 6;
 /** A press that moves less than this many px is a click, not a pan. */
 const CLICK_SLOP = 4;
 
@@ -105,7 +107,14 @@ export const UsMapView = memo(function UsMapView({ payload, options, width: figW
   const [view, setView] = useState<Box>(home);
   const [filter, setFilter] = useState<Filter | null>(null);
   const [hover, setHover] = useState<Hover | null>(null);
-  useEffect(() => { setView(home); setFilter(null); }, [home]);
+  // The other scope opens whole; the first is left to the fit below.
+  const drawn = useRef(home);
+  useEffect(() => {
+    if (drawn.current === home) return;
+    drawn.current = home;
+    setView(home);
+    setFilter(null);
+  }, [home]);
   const svgRef = useRef<SVGSVGElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; view: Box; moved: boolean; on: Pressed } | null>(null);
@@ -210,12 +219,12 @@ export const UsMapView = memo(function UsMapView({ payload, options, width: figW
   const rings = useMemo(() => {
     const miles = payload.ring;
     if (!miles) return [];
-    const out: { i: number; d: string }[] = [];
+    const out: { i: number; d: string; ring: [number, number][] }[] = [];
     for (const p of shownPins) {
       const m = miles[p.i];
       if (m == null) continue;
       const ring = groundCircle(payload.lon[p.i], payload.lat[p.i], m).map(([lo, la]) => placeOn(lo, la, payload.scope)).filter((q): q is [number, number] => !!q);
-      if (ring.length > 2) out.push({ i: p.i, d: `${points(ring)}Z` });
+      if (ring.length > 2) out.push({ i: p.i, d: `${points(ring)}Z`, ring });
     }
     return out;
   }, [payload, shownPins]);
@@ -267,8 +276,18 @@ export const UsMapView = memo(function UsMapView({ payload, options, width: figW
     ...lines.flatMap((g) => g.places.map((p) => p.at)),
     ...spokes.map((s) => s.places[1].at),
     ...texts.map((t): [number, number] => [t.x, t.y]),
+    ...rings.flatMap((r) => r.ring),
   ];
   const fit = () => setView(fitBox(everything(), home, mapH / width));
+  // Framed once, as soon as it has something to show: rows that change afterwards never move the view.
+  const opened = useRef(false);
+  useLayoutEffect(() => {
+    if (opened.current) return;
+    const pts = everything();
+    if (!pts.length) return;
+    opened.current = true;
+    if (options.autofit !== false) setView(fitBox(pts, home, mapH / width, OPENS_CLOSEST));
+  }); // eslint-disable-line react-hooks/exhaustive-deps
   // A filter frames what it keeps, a state's whole outline with it.
   const fitTo = useRef(false);
   useEffect(() => {

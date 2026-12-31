@@ -90,6 +90,7 @@ const TOGGLE_KEYS = [
   { key: "minutes", label: "Exact times", on: false }, { key: "group_by", label: "Project groups", on: true },
   { key: "cluster", label: "Group crowded pins", on: false }, { key: "geodesic", label: "Great-circle lines", on: false },
   { key: "statelabels", label: "State names", on: false }, { key: "regionlabels", label: "Region names", on: false },
+  { key: "autofit", label: "Open fitted to pins", on: true },
 ] as const satisfies readonly { key: ChartBuilderKey; label: string; on: boolean }[];
 interface SelectRow { key: ChartBuilderKey; label: string; options: readonly SelectOption[]; clearValue: string }
 const SELECT_KEYS = [
@@ -278,7 +279,7 @@ const SECTIONED_ABOVE = 10;
 const SECTIONS: readonly { label: string; keys: readonly ChartBuilderKey[] }[] = [
   { label: "Columns", keys: ["x", "y", "lat", "lon", "s", "c", "symbol", "annotate", "hover", "by"] },
   { label: "Style", keys: ["stacked", "color", "curve", "connect_nulls", "bar_radius", "inner_radius", "start_angle", "end_angle", "pad_angle", "linestyle", "linewidth", "marker", "markersize", "size_min", "size_max", "cluster", "alpha", "maxgap", "legend_pos", "sync_id"] },
-  { label: "Layers", keys: ["statelabels", "region", "regionlabels", "ring", "to_lat", "to_lon", "geodesic"] },
+  { label: "Layers", keys: ["statelabels", "region", "regionlabels", "ring", "to_lat", "to_lon", "geodesic", "autofit"] },
   { label: "Axes", keys: ["grid", "brush", "aspect", "xscale", "yscale", "reversed", "tick_angle", "xmin", "xmax", "ymin", "ymax", "secondary_y", "radarscale", "origin"] },
   { label: "Color scale", keys: ["cmap", "center", "vmin", "vmax", "cbar"] },
   { label: "Values", keys: ["annot", "fmt"] },

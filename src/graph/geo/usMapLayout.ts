@@ -174,13 +174,13 @@ export function inState(stateId: string, lon: number, lat: number): boolean {
 }
 
 /** The view that frames these map points with a margin, at the shown map's aspect (height over width; the whole map's
- *  by default), no closer than 40 times; a view that would need more than home is home. */
-export function fitBox(points: [number, number][], home: Box, aspect = home.h / home.w): Box {
+ *  by default), no closer than `closest` times; a view that would need more than home is home. */
+export function fitBox(points: [number, number][], home: Box, aspect = home.h / home.w, closest = 40): Box {
   if (points.length === 0) return home;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const [x, y] of points) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
   const pad = 0.08;
-  const w = Math.max((x1 - x0) * (1 + 2 * pad), ((y1 - y0) * (1 + 2 * pad)) / aspect, home.w / 40);
+  const w = Math.max((x1 - x0) * (1 + 2 * pad), ((y1 - y0) * (1 + 2 * pad)) / aspect, home.w / closest);
   const h = w * aspect;
   if (w > home.w || h > home.h) return home;
   return clampBox({ x: (x0 + x1) / 2 - w / 2, y: (y0 + y1) / 2 - h / 2, w, h }, home);
@@ -252,9 +252,11 @@ export function delaunay(points: Pt[]): [number, number, number][] {
   return tris.filter((t) => t.a < n && t.b < n && t.c < n).map((t) => [t.a, t.b, t.c]);
 }
 
+const REACH = 3;
 /** A tight shape around a group of places: the Delaunay triangles whose every edge is short, the spanning tree's short
- *  links between what they leave apart, and each place as a dot; a far place stands alone. "Short" is 2.5 times the
- *  group's typical spacing (the median spanning-tree link), and never under `floor`. Drawn with a round stroke, padded. */
+ *  links between what they leave apart, and each place as a dot; a far place stands alone. "Short" is `REACH` times the
+ *  group's wider spacing (three quarters of its spanning-tree links are shorter, so a tight clump in it doesn't make the
+ *  whole group strict), and never under `floor`. Drawn with a round stroke, padded. */
 export function regionShape(points: Pt[], floor: number): { triangles: Pt[][]; links: [Pt, Pt][]; dots: Pt[] } {
   const seen = new Set<string>();
   const pts = points.filter(([x, y]) => { const k = `${x.toFixed(2)},${y.toFixed(2)}`; if (seen.has(k)) return false; seen.add(k); return true; });
@@ -274,7 +276,7 @@ export function regionShape(points: Pt[], floor: number): { triangles: Pt[][]; l
     }
   }
   const sorted = tree.map((e) => e[2]).sort((a, b) => a - b);
-  const reach = Math.max(floor, 2.5 * (sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0));
+  const reach = Math.max(floor, REACH * (sorted.length ? sorted[Math.floor(sorted.length * 0.75)] : 0));
   const triangles = delaunay(pts)
     .filter(([a, b, c]) => dist(a, b) <= reach && dist(b, c) <= reach && dist(c, a) <= reach)
     .map((t) => t.map((i) => pts[i]));
