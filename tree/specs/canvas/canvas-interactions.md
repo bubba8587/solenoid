@@ -82,6 +82,8 @@ With one card selected, `I` selects the first card feeding it, and each further 
 - **What it shows:** The cables to the card light up. The view moves only when home and the card aren't both in it already, and shows the card alone when both would be under 45% zoom.
 - **The pill** at the bottom says only what the canvas doesn't: home's socket and the count, and home's name when home is out of view.
 
+Tests: `cableWalk.test.ts` checks socket order, a card on two sockets, passing through a Conduit and a docked Format Controller, and a group's edge.
+
 ## Deleting a selection
 
 - **Code:** `deleteSelection`, `deleteCables` in `canvasActions.ts`.

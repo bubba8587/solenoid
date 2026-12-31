@@ -56,7 +56,7 @@ async function annotatedComposite(): Promise<CompositeNode> {
   const b = new NoteNode({});
   await c.internalEditor.addNode(a as never);
   await c.internalEditor.addNode(b as never);
-  pinStore.toggle(a.id, "value");
+  pinStore.toggle(a.id);
   commentStore.add(a.id, "Ann", "check this");
   frameFormatStore.set(a.id, "Rate", ANN);
   standoffStore.add({ nodeId: b.id, anchor: "e" }, { nodeId: a.id, anchor: "w" }, 40, 80);
@@ -70,7 +70,7 @@ function innerIds(c: CompositeNode): { a: string; b: string } {
 
 function expectAnnotated(c: CompositeNode) {
   const { a, b } = innerIds(c);
-  expect(pinStore.list().filter((p) => p.nodeId === a)).toEqual([{ nodeId: a, outputKey: "value" }]);
+  expect(pinStore.list().filter((p) => p.nodeId === a)).toEqual([{ nodeId: a }]);
   expect(commentStore.forNode(a).map((x) => x.text)).toEqual(["check this"]);
   expect(frameFormatStore.get(a, "Rate")).toEqual(ANN);
   expect(standoffStore.all().filter((s) => s.a.nodeId === b && s.b.nodeId === a)).toHaveLength(1);
@@ -107,10 +107,10 @@ describe("an inner card's pins, comments, frame formats and standoffs travel wit
     await editor.addNode(c as SolenoidNode);
     const outer = new ValueInputNode({ value: "2" });
     await editor.addNode(outer as SolenoidNode);
-    pinStore.toggle(outer.id, "value");
+    pinStore.toggle(outer.id);
 
     const g = serializeGraph()!;
-    expect(g.pins).toEqual([{ nodeId: nodeNameStore.get(outer.id), outputKey: "value" }]);
+    expect(g.pins).toEqual([{ nodeId: nodeNameStore.get(outer.id) }]);
     expect(g.comments).toBeUndefined();
 
     expect(await loadGraph(g, { curtain: false })).toBe(true);
@@ -126,7 +126,7 @@ describe("an inner card's pins, comments, frame formats and standoffs travel wit
     const inside = new NoteNode({});
     const outside = new NoteNode({});
     for (const n of [a, inside, outside]) await editor.addNode(n as SolenoidNode);
-    pinStore.toggle(a.id, "value");
+    pinStore.toggle(a.id);
     standoffStore.add({ nodeId: inside.id, anchor: "e" }, { nodeId: a.id, anchor: "w" }, 40, 80);
     standoffStore.add({ nodeId: outside.id, anchor: "e" }, { nodeId: a.id, anchor: "w" }, 40, 80);
     a.selected = true;
@@ -137,12 +137,12 @@ describe("an inner card's pins, comments, frame formats and standoffs travel wit
     expect(standoffStore.all()).toHaveLength(1);
     expect(serializeGraph()!.pins).toBeUndefined();
     const snap = comp.snapshotInternal();
-    expect(snap.pins).toEqual([{ nodeId: a.id, outputKey: "value" }]);
+    expect(snap.pins).toEqual([{ nodeId: a.id }]);
     expect(snap.standoffs).toHaveLength(1);
 
     expect(await unpackComposite(editor, view, compId!)).toBe(true);
     const g = serializeGraph()!;
-    expect(g.pins).toEqual([{ nodeId: nodeNameStore.get(a.id), outputKey: "value" }]);
+    expect(g.pins).toEqual([{ nodeId: nodeNameStore.get(a.id) }]);
     expect(g.standoffs).toHaveLength(1);
   });
 });

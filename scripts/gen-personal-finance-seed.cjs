@@ -555,11 +555,11 @@ group("grp-advisor","Advisor report",          GRP_ADVISOR,"sky");
 
 // ─── Pins, standoffs ────────────────────────────────────────────────────────────
 const pins = [
-  { nodeId: "red-net",  outputKey: "result" },
-  { nodeId: "red-nw",   outputKey: "result" },
-  { nodeId: "expr-rate", outputKey: "result" },
-  { nodeId: "tvm-fv",   outputKey: "fv" },
-  { nodeId: "expr-absp", outputKey: "result" },
+  { nodeId: "red-net" },
+  { nodeId: "red-nw" },
+  { nodeId: "expr-rate" },
+  { nodeId: "tvm-fv" },
+  { nodeId: "expr-absp" },
 ];
 // Each documentation Note is TIED to its group (2026-07-19, replacing the old
 // group↔group spacing bands): every note sits just above its group, so a

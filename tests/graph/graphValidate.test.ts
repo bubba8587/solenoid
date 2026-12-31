@@ -290,7 +290,7 @@ describe("validateGraph — semantics", () => {
 
   it("flags sidecar references to unknown nodes", () => {
     const { issues } = validateText(
-      `A: ValueInputNode value="1"\n---\n{ "positions": { "Ax": { "x": 0, "y": 0 } }, "pins": [{ "nodeId": "Bx", "outputKey": "value" }] }`,
+      `A: ValueInputNode value="1"\n---\n{ "positions": { "Ax": { "x": 0, "y": 0 } }, "pins": [{ "nodeId": "Bx" }] }`,
     );
     expect(issues.some((i) => i.message.includes(`positions references unknown node "Ax"`))).toBe(true);
     expect(issues.some((i) => i.message.includes(`pins references unknown node "Bx"`))).toBe(true);

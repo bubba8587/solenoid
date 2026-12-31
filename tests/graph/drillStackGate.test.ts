@@ -106,7 +106,7 @@ describe("a closed drill-in level's pipes stand down", () => {
     await connect();
     open(s);
     close(s);
-    pinStore.toggle(a.id, "value");
+    pinStore.toggle(a.id);
     collapseStore.set(a.id, true);
     const history = s.history.stack.length;
 

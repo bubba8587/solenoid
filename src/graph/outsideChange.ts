@@ -29,7 +29,7 @@ export function showOutsideChange(doc: string, was: SavedGraph, now: SavedGraph,
   if (_notice !== undefined) dismissNotice(_notice);
   _notice = pushNotice(
     kept && !what ? `${who}'s change was left out: you had changed the same card.`
-      : `${what ? `${who} ${what}.` : `“${doc}” was changed.`} ${kept ? "What you had changed yourself stays." : "Undo takes it back."}`,
+      : (what ? `${who} ${what}.` : `“${doc}” was changed.`) + (kept ? " What you had changed yourself stays." : ""),
     "info", 10_000,
     cards.length ? { label: "Show", onClick: () => flyToNodes(cards.map((n) => n.id)) } : undefined,
   );

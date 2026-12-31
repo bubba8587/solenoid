@@ -54,7 +54,7 @@ export const RULES = [
   ["canvas", /(^|\/)(cable\w*|canvas\w*|group\w*|tidy\w*|layout\w*|standoff\w*|collapseStore|conduit\w*|hic\w*|zoomSettle|touch\w*|pointerGesture|nodePress|drawnCablePath|selectionOps|lockedContextMenus|landscapePhoneScale|viewPresets|nodeSizeStore|flowPreview|gridKeyboard|enterKey|modalGuard|fireMenuKey|selectChevron)\.test\./],
 
   // ── ui: stores, menus, search, popups, settings ──
-  ["ui", /(^|\/)(\w+Store|catalogSearch|searchSamples|nameSurfaces|commentStore|problemsStore|pinStore|inspectorStore|settingsStore)\.test\./],
+  ["ui", /(^|\/)(\w+Store|catalogSearch|searchSamples|nameSurfaces|commentStore|problemsStore|pinStore|pinLayout|inspectorStore|settingsStore)\.test\./],
 ];
 
 /** The domain a test file belongs to, or `undefined` when no rule claims it. */

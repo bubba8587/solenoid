@@ -109,7 +109,7 @@ function restyled(g: SavedGraph, k: number): SavedGraph {
   const input = out.nodes.find((n) => n.type === "ValueInputNode");
   if (input) input.init = { ...input.init, value: "7" };
   const pinned = out.nodes[(k + 2) % out.nodes.length];
-  out.pins = [...(out.pins ?? []).filter((p) => p.nodeId !== pinned.id), { nodeId: pinned.id, outputKey: "value" }];
+  out.pins = [...(out.pins ?? []).filter((p) => p.nodeId !== pinned.id), { nodeId: pinned.id }];
   out.comments = [...(out.comments ?? []), { id: "cm900", nodeId: pinned.id, author: "Ann", text: "check", resolved: false, time: 1 }];
   return out;
 }

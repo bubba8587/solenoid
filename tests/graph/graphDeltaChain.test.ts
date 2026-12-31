@@ -144,8 +144,7 @@ function step(g: SavedGraph, r: () => number, cut: SavedGraph["connections"]): {
       return { save: out, what: `type ${v} into ${t.id}` };
     }
     case 7: {
-      const key = Object.keys(n.literals ?? {})[0] ?? "value";
-      out.pins = [...(out.pins ?? []).filter((p) => p.nodeId !== n.id), { nodeId: n.id, outputKey: key }];
+      out.pins = [...(out.pins ?? []).filter((p) => p.nodeId !== n.id), { nodeId: n.id }];
       out.comments = [...(out.comments ?? []), { id: `cm${900 + Math.floor(r() * 99)}`, nodeId: n.id, author: "Ann", text: "check", resolved: false, time: 1 }];
       return { save: out, what: `pin and comment ${n.id}` };
     }

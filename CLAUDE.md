@@ -74,6 +74,9 @@ seconds, no browser. With the dev server up, `.dev/current-graph.json` is the au
 rebuilding a chain they describe. No component render tests (vitest runs in `node`).
 
 ## Testing: one chain's job, not yours (author 2026-12-28)
+**Suspended** (author 2026-12-31: "just fix tests yourself (playbook is suspended)"): until the author says otherwise, whoever
+changes the code also fixes, writes and runs its tests, by the TypeScript and Rust steps below, and no chain is launched.
+
 "stop running tests completely on frontline development agents": if you are building or fixing something, you run none,
 write none and change none.
 - **Check that it compiles:** `npx tsrs`; for Rust, `bash scripts/check-rust.sh <core|graph|schedule|parquet>`.

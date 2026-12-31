@@ -89,7 +89,7 @@ Tests: `documentFolders.test.ts` covers path normalization, `addFolder`, `moveDo
 
 - **Telling a change:** each document keeps a stamp of its file as this app last wrote or read it (`fileStamp`: its time, a hash of its text, a fingerprint of the graph). A different time makes the app read the file; the same text only updates the stamp, so a sync tool touching a file is no change.
 - **When it looks:** before every write, autosave and Ctrl+S alike; every 750 ms at the open document's file while the window shows; and at every document's file at startup and when the window gets the focus back.
-- **No edits here:** the document takes the file's version. When the document is open, the canvas takes it as one undo step ([[canvas-interactions#Undo history]]), with a notice that says undo takes it back.
+- **No edits here:** the document takes the file's version. When the document is open, the canvas takes it as one undo step ([[canvas-interactions#Undo history]]), with a notice of what changed.
 - **Edits on both sides** are merged ([[workspace-tree#Changes on both sides]]). When they can't be, a dialog asks for Use the File, Keep Both (the edits here become a second document, "Budget (my edits)") or Keep Mine. Escape and a press outside keep both, so no way of closing it loses anything. Nothing is written to that file until it is answered; other documents save on.
 - **A file that isn't a graph now:** left alone, since a program may be halfway through writing it. If the next look finds the same text, one notice says nothing is being saved there and offers Overwrite.
 - **A deleted file** is written again at the next edit.

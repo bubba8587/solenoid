@@ -58,7 +58,7 @@ describe("the autosave writes the history's capture when nothing changed since",
   });
 
   it("a comment or a pin made after the capture asks, so the stale capture isn't written", async () => {
-    for (const edit of [() => commentStore.add("n1", "me", "hi"), () => pinStore.toggle("n1", "out")]) {
+    for (const edit of [() => commentStore.add("n1", "me", "hi"), () => pinStore.toggle("n1")]) {
       h.captures = [];
       scheduleAutosave();
       offerCapture(g);

@@ -37,3 +37,5 @@ A dotted line joins two pinned cards when one feeds the other with no pinned car
 ### The card faces
 
 `cardFace` copies the card's drawn elements, so a tile is the card as the canvas shows it, and retakes the copy when the card changes. An open group comes with its cards and cables. The copy loses the attributes the canvas finds live cards and sockets by, and its selection ring. A card taller than 2.2 times its width is cut, fading out.
+
+Tests: `pinStore.test.ts`, `pinLayout.test.ts` (random pins never overlap or leave the screen, and an arrow never moves against itself) and `cableWalk.test.ts` (`pinLinks`).
